@@ -98,6 +98,7 @@ select {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
+    min-width: 0;
     gap: 4px;
 }
 
@@ -337,6 +338,9 @@ canvas {
     cursor: pointer;
     display: flex;
     align-items: center;
+    justify-content: center;
+    width: 100%;
+    box-sizing: border-box;
     gap: 4px;
 }
 
