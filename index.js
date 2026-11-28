@@ -11,11 +11,11 @@ async function checkAppVersion() {
                 localStorage.setItem('fox_app_version', serverVersion);
             } else if (localVersion !== serverVersion) {
                 localStorage.setItem('fox_app_version', serverVersion);
-                if ('caches' in window) {
+                if ('caches'in window) {
                     const keys = await caches.keys();
                     await Promise.all(keys.map(key => caches.delete(key)));
                 }
-                window.location.reload(true);
+                window.location.reload();
             }
         } catch (e) { console.log('Chưa thể kiểm tra phiên bản:', e); }
     }
@@ -52,15 +52,18 @@ async function checkAppVersion() {
 
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
+            if (typeof checkFoxSessionExpiration === 'function' && checkFoxSessionExpiration()) return;
             restoreAudioAndLoopAfterOverlay();
         }
     });
 
     window.addEventListener('focus', () => {
+        if (typeof checkFoxSessionExpiration === 'function' && checkFoxSessionExpiration()) return;
         restoreAudioAndLoopAfterOverlay();
     });
 
     window.addEventListener('pageshow', () => {
+        if (typeof checkFoxSessionExpiration === 'function' && checkFoxSessionExpiration()) return;
         restoreAudioAndLoopAfterOverlay();
     });
 
@@ -84,105 +87,104 @@ async function checkAppVersion() {
         }
     }
 
-    const FOX_AVATAR_SVG = `<svg viewBox="0 0 100 100" fill="none"><polygon points="22,12 10,48 36,40" fill="#ff7a30"/><polygon points="23,19 16,44 32,38" fill="#1e293b"/><path d="M 19 36 Q 23 32 28 34" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/><polygon points="78,12 64,40 90,48" fill="#ff7a30"/><polygon points="77,19 68,38 84,44" fill="#1e293b"/><path d="M 81 36 Q 77 32 72 34" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/><polygon points="50,22 36,40 50,46" fill="#ff8f4a"/><polygon points="50,22 50,46 64,40" fill="#ff7a30"/><polygon points="36,40 10,48 20,68 38,58" fill="#d4380d"/><polygon points="64,40 38,58 50,46" fill="#e04006"/><polygon points="64,40 50,46 62,58" fill="#d4380d"/><polygon points="64,40 90,48 80,68 62,58" fill="#d4380d"/><polygon points="20,68 12,74 26,76 34,68" fill="#e2e8f0"/><polygon points="80,68 88,74 74,76 66,68" fill="#cbd5e1"/><polygon points="38,58 50,46 50,78 36,68" fill="#ff7a30"/><polygon points="62,58 50,46 50,78 64,68" fill="#e04006"/><polygon points="50,78 36,68 44,88 50,88" fill="#f8fafc"/><polygon points="50,78 64,68 56,88 50,88" fill="#e2e8f0"/><polygon points="50,88 45,82 55,82" fill="#0f172a"/><polygon points="25,48 50,54 75,48 71,59 50,65 29,59" fill="#090d16" stroke="rgba(56,189,248,0.5)" stroke-width="0.9"/><circle cx="34.5" cy="48" r="1.5" fill="#ffffff"/><circle cx="44.5" cy="60" r="1.5" fill="#ffffff"/><circle cx="54.5" cy="48" r="1.5" fill="#ffffff"/><circle cx="64.5" cy="60" r="1.5" fill="#ffffff"/></svg>`;
+    const FOX_AVATAR_SVG = `<svg viewBox="0 0 100 100"fill="none"><polygon points="22,12 10,48 36,40"fill="#ff7a30"/><polygon points="23,19 16,44 32,38"fill="#1e293b"/><path d="M 19 36 Q 23 32 28 34"stroke="#38bdf8"stroke-width="1.3"stroke-linecap="round"/><polygon points="78,12 64,40 90,48"fill="#ff7a30"/><polygon points="77,19 68,38 84,44"fill="#1e293b"/><path d="M 81 36 Q 77 32 72 34"stroke="#38bdf8"stroke-width="1.3"stroke-linecap="round"/><polygon points="50,22 36,40 50,46"fill="#ff8f4a"/><polygon points="50,22 50,46 64,40"fill="#ff7a30"/><polygon points="36,40 10,48 20,68 38,58"fill="#d4380d"/><polygon points="64,40 38,58 50,46"fill="#e04006"/><polygon points="64,40 50,46 62,58"fill="#d4380d"/><polygon points="64,40 90,48 80,68 62,58"fill="#d4380d"/><polygon points="20,68 12,74 26,76 34,68"fill="#e2e8f0"/><polygon points="80,68 88,74 74,76 66,68"fill="#cbd5e1"/><polygon points="38,58 50,46 50,78 36,68"fill="#ff7a30"/><polygon points="62,58 50,46 50,78 64,68"fill="#e04006"/><polygon points="50,78 36,68 44,88 50,88"fill="#f8fafc"/><polygon points="50,78 64,68 56,88 50,88"fill="#e2e8f0"/><polygon points="50,88 45,82 55,82"fill="#0f172a"/><polygon points="25,48 50,54 75,48 71,59 50,65 29,59"fill="#090d16"stroke="rgba(56,189,248,0.5)"stroke-width="0.9"/><circle cx="34.5"cy="48"r="1.5"fill="#ffffff"/><circle cx="44.5"cy="60"r="1.5"fill="#ffffff"/><circle cx="54.5"cy="48"r="1.5"fill="#ffffff"/><circle cx="64.5"cy="60"r="1.5"fill="#ffffff"/></svg>`;
     const CHAT_GAS_ID = "AKfycbwllsi_eXt98JRwTDyHPtD8qtgx6nnyhnDD8sSk5mIgEeB0EGLHkIwydpATOWohKJLuEg";
 
-    // =========================================================================
-    // GIỚI HẠN THỜI GIAN PHIÊN CHẠY 30 PHÚT (CHẠY NGẦM, TỰ THOÁT KHI HẾT GIỜ)
-    // =========================================================================
-    const SESSION_DURATION_MS = 30 * 60 * 1000; // 30 phút
-    const SESSION_START_KEY = "foxlab_session_start_ts";
-    const SESSION_EXPIRED_KEY = "foxlab_session_expired";
-    let sessionMonitorTimer = null;
-    let isSessionTerminated = false;
+    // Dọn dẹp dữ liệu bản quyền cũ (nếu có)
+    try {
+        ["fox_license_key", "fox_last_verify_time", "fox_device_id"].forEach((k) => {
+            try { localStorage.removeItem(k); } catch (e) {}
+        });
+    } catch (e) {}
 
-    function getSessionStartTimestamp() {
-        let startTs = 0;
-        try {
-            startTs = parseInt(sessionStorage.getItem(SESSION_START_KEY) || localStorage.getItem(SESSION_START_KEY) || "0", 10);
-        } catch (e) {}
-        if (!startTs || isNaN(startTs) || startTs <= 0) {
-            startTs = Date.now();
-            try { sessionStorage.setItem(SESSION_START_KEY, String(startTs)); } catch (e) {}
-            try { localStorage.setItem(SESSION_START_KEY, String(startTs)); } catch (e) {}
-        }
-        return startTs;
-    }
+    // Giới hạn thời gian sử dụng mỗi phiên là 30 phút (chạy ngầm, không hiện đếm ngược, tự động thoát khi hết giờ)
+    const FOX_SESSION_LIMIT_MS = 30 * 60 * 1000;
+    const FOX_SESSION_TS_KEY = "foxlab_session_start_ts";
+    const FOX_SESSION_EXPIRED_KEY = "foxlab_session_expired";
+    let foxSessionStartTs = Date.now();
+    let foxSessionTimerId = null;
+    let foxSessionCheckIntervalId = null;
+    let isExitingFoxSession = false;
 
-    function terminateSessionOnTimeout() {
-        if (isSessionTerminated) return;
-        isSessionTerminated = true;
-
-        try { localStorage.setItem(SESSION_EXPIRED_KEY, "1"); } catch (e) {}
-        try { sessionStorage.setItem(SESSION_EXPIRED_KEY, "1"); } catch (e) {}
-
-        if (sessionMonitorTimer) {
-            clearInterval(sessionMonitorTimer);
-            sessionMonitorTimer = null;
-        }
-        try { if (typeof stopTimer !== "undefined" && stopTimer) clearTimeout(stopTimer); } catch (e) {}
-        try { isPaused = true; } catch (e) {}
-
-        // Dừng toàn bộ luồng âm thanh & đóng AudioContext
-        try { if (typeof stopAudioChannel === "function") { stopAudioChannel("A"); stopAudioChannel("B"); } } catch (e) {}
-        try { if (typeof audioCtx !== "undefined" && audioCtx && audioCtx.state !== "closed") audioCtx.close(); } catch (e) {}
-
-        // Đóng các modal/popup đang mở và tắt giọng nói/mic chatbox nếu có
-        try { if (typeof closeFFTModal === "function") closeFFTModal(); } catch (e) {}
-        try { if (typeof closeTwoSourceModal === "function") closeTwoSourceModal(); } catch (e) {}
-        try { if (typeof closeMcdModal === "function") closeMcdModal(); } catch (e) {}
-        try { if (typeof closeKinematicsModal === "function") closeKinematicsModal(); } catch (e) {}
+    function exitAppAfterSessionTimeout() {
+        if (isExitingFoxSession) return;
+        isExitingFoxSession = true;
+        try { sessionStorage.setItem(FOX_SESSION_EXPIRED_KEY, "1"); } catch (e) {}
+        if (foxSessionTimerId) { clearTimeout(foxSessionTimerId); foxSessionTimerId = null; }
+        if (foxSessionCheckIntervalId) { clearInterval(foxSessionCheckIntervalId); foxSessionCheckIntervalId = null; }
+        try { if (typeof stopTimer !== 'undefined') clearTimeout(stopTimer); } catch (e) {}
+        try { if (typeof isPaused !== 'undefined') isPaused = true; } catch (e) {}
+        try { if (typeof stopAudioChannel === 'function') { stopAudioChannel('A'); stopAudioChannel('B'); } } catch (e) {}
+        try { if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state !== 'closed') audioCtx.close().catch(() => {}); } catch (e) {}
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
-
-        // Đồng bộ tín hiệu thoát sang cửa sổ báo cáo (report.html) nếu đang mở
         try {
             const bc = new BroadcastChannel("foxlab_report_sync");
-            bc.postMessage({ type: "SESSION_TIMEOUT_EXIT" });
+            bc.postMessage({ type: "SESSION_EXPIRED_EXIT" });
             bc.close();
         } catch (e) {}
-
-        // Khóa hoàn toàn giao diện khi hết 30 phút
-        document.body.innerHTML = `
-            <div style="position:fixed;inset:0;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;z-index:999999;">
-                <div style="background:#1e293b;border:1px solid #334155;border-radius:16px;padding:32px 28px;max-width:440px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,0.45);">
-                    <div style="font-size:44px;margin-bottom:12px;">⏱️</div>
-                    <h2 style="margin:0 0 10px 0;font-size:20px;color:#38bdf8;">Phiên sử dụng đã kết thúc</h2>
-                    <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#cbd5e1;">
-                        Thời gian trải nghiệm 30 phút của phiên làm việc đã hết. Hệ thống đã tự động ngắt kết nối thiết bị đo và đóng toàn bộ chức năng.
-                    </p>
-                    <button onclick="try{window.close();}catch(e){} window.location.href='about:blank';" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer;width:100%;">
-                        Thoát ứng dụng
-                    </button>
-                </div>
-            </div>
-        `;
-        try { window.close(); } catch (e) {}
-    }
-
-    function initHiddenSessionTimer() {
         try {
-            if (localStorage.getItem(SESSION_EXPIRED_KEY) === "1" || sessionStorage.getItem(SESSION_EXPIRED_KEY) === "1") {
-                // Nếu người dùng tải lại trang sau khi đã hết giờ hoặc mở tab mới: kiểm tra mốc thời gian phiên
-                const savedStart = parseInt(sessionStorage.getItem(SESSION_START_KEY) || localStorage.getItem(SESSION_START_KEY) || "0", 10);
-                if (savedStart && (Date.now() - savedStart >= SESSION_DURATION_MS)) {
-                    terminateSessionOnTimeout();
-                    return;
-                }
+            if (window._foxReportWinRef && !window._foxReportWinRef.closed) {
+                window._foxReportWinRef.close();
             }
         } catch (e) {}
 
-        const startTs = getSessionStartTimestamp();
-        const checkElapsed = () => {
-            if (Date.now() - startTs >= SESSION_DURATION_MS) {
-                terminateSessionOnTimeout();
-            }
-        };
-        checkElapsed();
-        sessionMonitorTimer = setInterval(checkElapsed, 1000);
-        document.addEventListener("visibilitychange", () => {
-            if (!document.hidden) checkElapsed();
-        });
+        // Tự động thoát khỏi ứng dụng (đóng tab/PWA hoặc rời khỏi trang hiện tại)
+        try { window.open('', '_self'); } catch (e) {}
+        try { window.close(); } catch (e) {}
+        setTimeout(() => {
+            try {
+                if (window.history.length > 1) {
+                    window.history.back();
+                }
+            } catch (e) {}
+        }, 120);
+        setTimeout(() => {
+            try { window.location.replace('about:blank'); } catch (e) { window.location.href = 'about:blank'; }
+        }, 250);
     }
+
+    function checkFoxSessionExpiration() {
+        try {
+            if (sessionStorage.getItem(FOX_SESSION_EXPIRED_KEY) === "1") {
+                exitAppAfterSessionTimeout();
+                return true;
+            }
+        } catch (e) {}
+        if ((Date.now() - foxSessionStartTs) >= FOX_SESSION_LIMIT_MS) {
+            exitAppAfterSessionTimeout();
+            return true;
+        }
+        return false;
+    }
+
+    (function initSilentSessionTimer() {
+        let storedTs = 0;
+        try {
+            if (sessionStorage.getItem(FOX_SESSION_EXPIRED_KEY) === "1") {
+                exitAppAfterSessionTimeout();
+                return;
+            }
+            storedTs = parseInt(sessionStorage.getItem(FOX_SESSION_TS_KEY) || "0", 10);
+        } catch (e) {}
+
+        if (Number.isFinite(storedTs) && storedTs > 0 && storedTs <= Date.now()) {
+            foxSessionStartTs = storedTs;
+        } else {
+            foxSessionStartTs = Date.now();
+            try { sessionStorage.setItem(FOX_SESSION_TS_KEY, String(foxSessionStartTs)); } catch (e) {}
+        }
+
+        const elapsed = Date.now() - foxSessionStartTs;
+        if (elapsed >= FOX_SESSION_LIMIT_MS) {
+            exitAppAfterSessionTimeout();
+            return;
+        }
+
+        const remaining = FOX_SESSION_LIMIT_MS - elapsed;
+        foxSessionTimerId = setTimeout(checkFoxSessionExpiration, remaining + 50);
+        foxSessionCheckIntervalId = setInterval(checkFoxSessionExpiration, 5000);
+    })();
+
 
     const btnStartA = document.getElementById('btnStartA'), btnStartB = document.getElementById('btnStartB');
     const pauseButton = document.getElementById('pauseButton'), btnManualAnalysis = document.getElementById('btnManualAnalysis'), resetButton = document.getElementById('resetButton'), btnCalib = document.getElementById('btnCalib');
@@ -203,8 +205,12 @@ async function checkAppVersion() {
 
     let micCalibOffsetA = parseFloat(localStorage.getItem('fox_mic_calib_offset_a') || '0.0');
     let micCalibOffsetB = parseFloat(localStorage.getItem('fox_mic_calib_offset_b') || '0.0');
+    let oscAmpGainA = parseFloat(localStorage.getItem('fox_osc_amp_gain_a') || '1.0');
+    let oscAmpGainB = parseFloat(localStorage.getItem('fox_osc_amp_gain_b') || '1.0');
+    if (!Number.isFinite(oscAmpGainA) || oscAmpGainA <= 0) oscAmpGainA = 1.0;
+    if (!Number.isFinite(oscAmpGainB) || oscAmpGainB <= 0) oscAmpGainB = 1.0;
 
-    let audioCtx, sampleRate = 48000, isPaused = true, isContinuousMode = (typeof modeSelect !== 'undefined' && modeSelect ? modeSelect.value === 'continuous' : false), stopTimer;
+    let audioCtx, sampleRate = 48000, isPaused = true, isContinuousMode = false, stopTimer;
     let isManualAnalysisMode = false;
     let manualPoints = []; // [{ absIdx, y }] - Dành riêng cho 1 nguồn tự dừng
     let isTwoSourceGraphAnalysisMode = false;
@@ -227,7 +233,7 @@ async function checkAppVersion() {
     let dbStartTime = 0;
     const SAFETY_THRESHOLD_DB = 85.0;
 
-    let currentFoxRole = 'student'; // 'student' or 'teacher'
+    let currentFoxRole = 'student'; // 'student'or 'teacher'
     let uploadedImageBase64 = null;
 
     function getDisplayMode() {
@@ -250,9 +256,7 @@ async function checkAppVersion() {
         return Math.max(30.0, Math.min(120.0, calibDb));
     }
 
-    // =========================================================================
-    // INTERNAL SECURITY: Khởi tạo Endpoint ngầm từ ID
-    // =========================================================================
+    // Khởi tạo Endpoint trợ lý AI Fox
     const _getGasEndpoint = (id) => (typeof atob === 'function' ? atob("aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy8=") : "https://script.google.com/macros/s/") + id + "/exec";
     const CHAT_GAS_URL = _getGasEndpoint(CHAT_GAS_ID);
 
@@ -290,10 +294,7 @@ async function checkAppVersion() {
         document.getElementById('cardChannelB').style.display = 'none'; updateToolbarButtonsVisibility();
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-        initHiddenSessionTimer();
-        if (isSessionTerminated) return;
-
+    window.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('trigger-fox-icon-container').innerHTML = FOX_AVATAR_SVG;
         document.getElementById('header-fox-icon-container').innerHTML = FOX_AVATAR_SVG;
         document.getElementById('msg-fox-icon-container').innerHTML = FOX_AVATAR_SVG;
@@ -303,13 +304,6 @@ async function checkAppVersion() {
         document.getElementById('mcdModalOverlay').addEventListener('click', closeMcdModal);
         const kinOverlay = document.getElementById('kinematicsModalOverlay');
         if (kinOverlay) kinOverlay.addEventListener('click', closeKinematicsModal);
-
-        // Xóa key bản quyền cũ nếu còn sót trong localStorage
-        try {
-            localStorage.removeItem('fox_license_key');
-            localStorage.removeItem('fox_last_verify_time');
-            localStorage.removeItem('fox_device_id');
-        } catch (e) {}
 
         restoreAppState();
         resizeCanvas();
@@ -325,7 +319,7 @@ async function checkAppVersion() {
         if (isSmartDevice) { qrPanel.style.display = 'none'; return; }
         qrPanel.style.display = 'flex';
         let currentUrl = window.location.href.split('?')[0];
-        let qrUrl = currentUrl; // Bảo mật: Không đính kèm License Key vào URL QR code tránh bị lộ bản quyền
+        let qrUrl = currentUrl;
         
         container.innerHTML = '';
         try {
@@ -339,10 +333,10 @@ async function checkAppVersion() {
                     correctLevel: QRCode.CorrectLevel.M
                 });
             } else {
-                container.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrUrl)}" style="width:44px;height:44px;">`;
+                container.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrUrl)}"style="width:44px;height:44px;">`;
             }
         } catch(e) {
-            container.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrUrl)}" style="width:44px;height:44px;">`;
+            container.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrUrl)}"style="width:44px;height:44px;">`;
         }
     }
     window.addEventListener('resize', checkAndShowQR);
@@ -453,7 +447,7 @@ async function checkAppVersion() {
             return;
         }
 
-        // 2. Dao động ký 2 nguồn + Tự dừng: BỎ phần "Xử lý nguồn âm"
+        // 2. Dao động ký 2 nguồn + Tự dừng (Chế độ dừng): Gom vào nút "Phân tích đồ thị", ẩn nút "Xử lý nguồn âm"
         if (displayMode !== 'dbMeter' && mode === '2' && surveyMode === 'auto') {
             btnAnalysis.style.display = 'none';
             btnAnalysis.disabled = true;
@@ -474,7 +468,7 @@ async function checkAppVersion() {
                 btnAnalysis.className = 'btn-slate';
             }
         } else if (mode === '2') {
-            // Dao động ký 2 nguồn + Không dừng (Liên tục): Giữ nguyên "Xử lý nguồn âm"
+            // Dao động ký 2 nguồn (cả Tự dừng và Liên tục): Hiển thị "Xử lý nguồn âm"
             if (activeChannels === 2) {
                 btnAnalysis.disabled = false;
                 btnAnalysis.textContent = "Xử lý nguồn âm";
@@ -524,7 +518,32 @@ async function checkAppVersion() {
         saveAppState();
     });
 
+    function safeStopAndResetBuffersOnModeSwitch(reasonHtml) {
+        clearTimeout(stopTimer);
+        isPaused = true;
+        if (pauseButton) {
+            pauseButton.textContent = "Đo / Dừng";
+            pauseButton.className = "btn-green";
+        }
+        if (channelConfig.A.data) { channelConfig.A.data.fill(0); channelConfig.A.index = 0; }
+        if (channelConfig.B.data) { channelConfig.B.data.fill(0); channelConfig.B.index = 0; }
+        frozenCenterIdxA = null;
+        frozenCenterIdxB = null;
+        isUserZoomed = false;
+        dbHistoryA = [];
+        dbHistoryB = [];
+        selectedBarIndexA = -1;
+        selectedBarIndexB = -1;
+        dbStartTime = 0;
+        lastDbSampleTime = 0;
+        if (infoMessageText && reasonHtml) {
+            infoMessageText.innerHTML = reasonHtml;
+            infoMessageText.style.color = "#0284c7";
+        }
+    }
+
     modeSelect.addEventListener('change', (e) => {
+        const wasRunning = !isPaused;
         isContinuousMode = (e.target.value === 'continuous');
         clearTimeout(stopTimer);
         const speedGroup = document.getElementById('groupSpeed');
@@ -547,16 +566,32 @@ async function checkAppVersion() {
             if (typeof closeTwoSourceModal === 'function' && isTwoSourceModalOpen) {
                 closeTwoSourceModal();
             }
-            if (!isPaused) triggerAutoStop();
+        }
+        if (wasRunning) {
+            safeStopAndResetBuffersOnModeSwitch("Đã đổi chế độ đo — Bấm <span class='info-badge'>Đo / Dừng</span> để bắt đầu lượt đo mới.");
+            drawFrame(true);
         }
         updateAnalysisButtonState();
         updateManualAnalysisButtonState();
+        updateReportSyncButtonsVisibility();
         saveAppState();
     });
 
     const analysisPointDropdown = document.getElementById('analysisPointDropdown');
     const optPickTwoPoints = document.getElementById('optPickTwoPoints');
     const optKinematicsGraphs = document.getElementById('optKinematicsGraphs');
+    const optTwoSourcePoints = document.getElementById('optTwoSourcePoints');
+    const optTwoSourceOverlay = document.getElementById('optTwoSourceOverlay');
+    const optTwoSourceSum = document.getElementById('optTwoSourceSum');
+
+    function syncAnalysisPointMenuItems(mode) {
+        const isTwo = (mode === '2');
+        if (optPickTwoPoints) optPickTwoPoints.style.display = isTwo ? 'none' : 'flex';
+        if (optKinematicsGraphs) optKinematicsGraphs.style.display = isTwo ? 'none' : 'flex';
+        if (optTwoSourcePoints) optTwoSourcePoints.style.display = isTwo ? 'flex' : 'none';
+        if (optTwoSourceOverlay) optTwoSourceOverlay.style.display = isTwo ? 'flex' : 'none';
+        if (optTwoSourceSum) optTwoSourceSum.style.display = isTwo ? 'flex' : 'none';
+    }
     let isKinematicsModalOpen = false;
     let showKinematicsResult = false;
     let kinSnapshotData = null;
@@ -600,13 +635,16 @@ async function checkAppVersion() {
         if (analysisPointDropdown) analysisPointDropdown.style.display = 'inline-flex';
         btnManualAnalysis.style.display = 'inline-block';
 
+
         const samplesNeeded = Math.floor(sampleRate * totalTimeOnScreen);
         const minSamples = Math.max(64, Math.min(samplesNeeded, 512));
+
+        syncAnalysisPointMenuItems(mode);
 
         if (mode === '1') {
             if (isTwoSourceGraphAnalysisMode) resetManualAnalysisState();
             if (!isManualAnalysisMode) {
-                btnManualAnalysis.textContent = "Phân tích đồ thị ▼";
+                btnManualAnalysis.textContent = "Phân tích đồ thị ";
                 btnManualAnalysis.className = "btn-purple";
             }
             const hasEnoughDataA = channelConfig.A.active && channelConfig.A.data && channelConfig.A.index > minSamples;
@@ -618,11 +656,10 @@ async function checkAppVersion() {
                 if (isManualAnalysisMode) resetManualAnalysisState();
             }
         } else {
-            // Dao động ký 2 nguồn + Tự dừng: Phân tích đồ thị tính chu kỳ, tần số và độ lệch pha
+            // Dao động ký 2 nguồn + Tự dừng: Gom chức năng (1. Phân tích điểm T, f; 2. Vẽ đồ thị Ghép sóng & Tổng hợp)
             if (isManualAnalysisMode) resetManualAnalysisState();
-            if (analysisPointDropdown) analysisPointDropdown.classList.remove('open');
             if (!isTwoSourceGraphAnalysisMode) {
-                btnManualAnalysis.textContent = "Phân tích đồ thị";
+                btnManualAnalysis.textContent = "Phân tích đồ thị ";
                 btnManualAnalysis.className = "btn-purple";
             }
             const hasEnoughDataA = channelConfig.A.active && channelConfig.A.data && channelConfig.A.index > minSamples;
@@ -631,6 +668,7 @@ async function checkAppVersion() {
                 btnManualAnalysis.disabled = false;
             } else {
                 btnManualAnalysis.disabled = true;
+                if (analysisPointDropdown) analysisPointDropdown.classList.remove('open');
                 if (isTwoSourceGraphAnalysisMode) resetManualAnalysisState();
             }
         }
@@ -644,7 +682,7 @@ async function checkAppVersion() {
         draggingTwoSourcePoint = null;
         if (analysisPointDropdown) analysisPointDropdown.classList.remove('open');
         if (btnManualAnalysis) {
-            btnManualAnalysis.textContent = (getActiveChannelMode() === '2') ? "Phân tích đồ thị" : "Phân tích đồ thị ▼";
+            btnManualAnalysis.textContent = "Phân tích đồ thị ";
             btnManualAnalysis.className = "btn-purple";
         }
         closeManualHud();
@@ -663,28 +701,29 @@ async function checkAppVersion() {
             }
             const mode = getActiveChannelMode();
             if (!isPaused || getDisplayMode() !== 'oscilloscope') {
-                alert("⚠️ Chức năng Phân tích đồ thị chỉ khả dụng ở chế độ đo Tự dừng, hiển thị Dao động ký và đã bấm Dừng đo!");
+                alert("Chức năng Phân tích đồ thị chỉ khả dụng ở chế độ đo Tự dừng, hiển thị Dao động ký và đã bấm Dừng đo!");
                 return;
             }
 
             if (mode === '2') {
                 if (!channelConfig.A.active || !channelConfig.B.active) {
-                    alert("⚠️ Vui lòng bật cả Kênh A và Kênh B và bấm Đo / Dừng trước khi phân tích!");
+                    alert("Vui lòng bật cả Kênh A và Kênh B và bấm Đo / Dừng trước khi phân tích!");
                     return;
                 }
                 if (isTwoSourceGraphAnalysisMode) {
                     resetManualAnalysisState();
-                    infoMessageText.innerHTML = "Đã thoát chế độ phân tích đồ thị 2 nguồn.";
+                    infoMessageText.innerHTML = "Đã thoát chế độ phân tích điểm 2 nguồn.";
                     infoMessageText.style.color = "#0284c7";
                     drawFrame();
                     return;
                 }
-                startTwoSourceGraphAnalysis();
+                syncAnalysisPointMenuItems('2');
+                analysisPointDropdown.classList.toggle('open');
                 return;
             }
 
             if (!channelConfig.A.active) {
-                alert("⚠️ Vui lòng bật Kênh A và bấm Đo / Dừng trước khi phân tích!");
+                alert("Vui lòng bật Kênh A và bấm Đo / Dừng trước khi phân tích!");
                 return;
             }
             if (isManualAnalysisMode) {
@@ -711,7 +750,7 @@ async function checkAppVersion() {
             isManualAnalysisMode = true;
             manualPoints = [];
             closeManualHud();
-            btnManualAnalysis.textContent = "🎯 Đang chọn điểm (Thoát)";
+            btnManualAnalysis.textContent = "Đang chọn điểm (Thoát)";
             btnManualAnalysis.className = "btn-orange";
             infoMessageText.innerHTML = "Chức năng 1 (Chọn 2 điểm): Click/chạm chọn <span class='info-badge'>Điểm 1 (P₁)</span> trên đồ thị sóng Kênh A.";
             infoMessageText.style.color = "#7c3aed";
@@ -724,6 +763,42 @@ async function checkAppVersion() {
             e.stopPropagation();
             analysisPointDropdown.classList.remove('open');
             openKinematicsModal();
+        });
+    }
+
+    if (optTwoSourcePoints) {
+        optTwoSourcePoints.addEventListener('click', (e) => {
+            e.stopPropagation();
+            analysisPointDropdown.classList.remove('open');
+            startTwoSourceGraphAnalysis();
+        });
+    }
+
+    function openTwoSourceWithMode(targetMode) {
+        analysisPointDropdown.classList.remove('open');
+        if (isTwoSourceGraphAnalysisMode) {
+            resetManualAnalysisState();
+            drawFrame();
+        }
+        tsViewMode = (targetMode === 'sum') ? 'sum' : 'overlay';
+        const btnOverlay = document.getElementById('btnModeOverlay');
+        const btnSum = document.getElementById('btnModeSum');
+        if (btnOverlay) btnOverlay.classList.toggle('active-mode', tsViewMode === 'overlay');
+        if (btnSum) btnSum.classList.toggle('active-mode', tsViewMode === 'sum');
+        openTwoSourceModal();
+    }
+
+    if (optTwoSourceOverlay) {
+        optTwoSourceOverlay.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openTwoSourceWithMode('overlay');
+        });
+    }
+
+    if (optTwoSourceSum) {
+        optTwoSourceSum.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openTwoSourceWithMode('sum');
         });
     }
 
@@ -749,42 +824,39 @@ async function checkAppVersion() {
         return val.toFixed(decimals);
     }
 
-    // Bộ lọc thông thấp pha không (Zero-Phase Multi-Pass Low-Pass Filter)
-    // Triệt tiêu nhiễu cao tần & họa âm bậc cao (3f0, 5f0...) trước khi lấy đạo hàm bậc 1, bậc 2 mà không gây lệch pha
+    // Bộ lọc làm mượt pha không giữ nguyên hình dạng thực (Zero-Phase Fidelity Filter)
+    // Giữ trọn hình dạng sóng & độ lệch nền thực tế trên màn hình chính, chỉ khử nhiễu răng cưa siêu cao tần
     function zeroPhaseSmoothSignal(rawArr, fHz, fs) {
         const N = rawArr.length;
         const clean = new Float32Array(N);
         if (N === 0) return clean;
-
-        // 1. Khử thành phần một chiều (DC offset)
-        let mean = 0;
-        for (let i = 0; i < N; i++) mean += rawArr[i];
-        mean /= N;
-        for (let i = 0; i < N; i++) clean[i] = rawArr[i] - mean;
-
+        for (let i = 0; i < N; i++) clean[i] = rawArr[i];
         if (N < 12) return clean;
 
-        // 2. Chọn bán kính cửa sổ thích nghi theo tần số cơ bản f0 (~ T0 / 5.2)
-        const periodSamples = fs / Math.max(40, fHz);
-        const radius = Math.max(2, Math.min(Math.floor(N / 8), Math.round(periodSamples / 5.2)));
-        const winLen = 2 * radius + 1;
+        // Dùng bán kính nhỏ đồng bộ với màn hình dao động ký chính để u(t) bám sát 100% đường sóng thực
+        const radius = Math.max(2, Math.min(4, Math.round(N / 180)));
 
-        // Lọc trung bình trượt đối xứng 3 lượt (tương đương bộ lọc Gaussian pha không)
+        // Lọc trung bình trượt đối xứng 2 lượt với ngoại suy tuyến tính tại biên (không làm méo 2 đầu khung hình)
         let bufA = new Float32Array(clean);
         let bufB = new Float32Array(N);
-        for (let pass = 0; pass < 3; pass++) {
+        for (let pass = 0; pass < 2; pass++) {
             for (let i = 0; i < N; i++) {
                 let sum = 0;
                 let cnt = 0;
                 const jStart = i - radius;
                 const jEnd = i + radius;
                 for (let j = jStart; j <= jEnd; j++) {
-                    // Phản xạ đối xứng tại biên để tránh méo/xung biên
-                    let idx = j;
-                    if (idx < 0) idx = -idx;
-                    if (idx >= N) idx = 2 * N - 2 - idx;
-                    idx = Math.max(0, Math.min(N - 1, idx));
-                    sum += bufA[idx];
+                    let val;
+                    if (j < 0) {
+                        const mirror = Math.min(N - 1, -j);
+                        val = 2.0 * bufA[0] - bufA[mirror];
+                    } else if (j >= N) {
+                        const mirror = Math.max(0, 2 * N - 2 - j);
+                        val = 2.0 * bufA[N - 1] - bufA[mirror];
+                    } else {
+                        val = bufA[j];
+                    }
+                    sum += val;
                     cnt++;
                 }
                 bufB[i] = sum / cnt;
@@ -794,13 +866,8 @@ async function checkAppVersion() {
             bufB = tmp;
         }
 
-        // 3. Bù suy giảm biên độ đã biết của bộ lọc tại tần số cơ bản f0 để giữ nguyên biên độ thực A
-        const theta = Math.PI * winLen * (fHz / fs);
-        const sincGain = Math.abs(theta) < 1e-6 ? 1.0 : Math.abs(Math.sin(theta) / theta);
-        const passGain = Math.max(0.25, Math.pow(sincGain, 3));
-        const invGain = 1.0 / passGain;
         for (let i = 0; i < N; i++) {
-            clean[i] = bufA[i] * invGain;
+            clean[i] = bufA[i];
         }
         return clean;
     }
@@ -856,7 +923,7 @@ async function checkAppVersion() {
         }
         const winInfo = getVisibleChannelAWindow();
         if (!winInfo || !winInfo.slice || winInfo.slice.length < 8) {
-            alert("⚠️ Chưa có đủ dữ liệu sóng Kênh A để vẽ các đồ thị liên quan!");
+            alert("Chưa có đủ dữ liệu sóng Kênh A để vẽ các đồ thị liên quan!");
             return;
         }
         const rawSlice = winInfo.slice;
@@ -896,12 +963,44 @@ async function checkAppVersion() {
         const vMaxTheo = maxU * omega;
         const aMaxTheo = maxU * omega * omega;
 
+        let kinB = null;
+        if (typeof getActiveChannelMode === 'function' && getActiveChannelMode() === '2' && typeof getVisibleChannelWindow === 'function') {
+            const winInfoB = getVisibleChannelWindow('B');
+            if (winInfoB && winInfoB.slice && winInfoB.slice.length >= 8) {
+                const rawB = winInfoB.slice;
+                const Nb = rawB.length;
+                let fHzB = (typeof computeFrozenChannelFrequency === 'function') ? computeFrozenChannelFrequency('B') : 0;
+                if (!fHzB || fHzB <= 0) fHzB = fHz;
+                const omegaB = 2 * Math.PI * fHzB;
+                const uArrB = zeroPhaseSmoothSignal(rawB, fHzB, sampleRate);
+                const vArrB = computeCentralDerivative4th(uArrB, dt);
+                const aArrB = computeCentralDerivative4th(vArrB, dt);
+                const marginB = Math.min(Math.floor(Nb * 0.03), Math.max(2, Math.floor(sampleRate / (4 * fHzB))));
+                const iStartB = Math.min(marginB, Math.floor(Nb / 4));
+                const iEndB = Math.max(Nb - marginB, Math.ceil((3 * Nb) / 4));
+                let maxUB = 0;
+                for (let i = iStartB; i < iEndB; i++) {
+                    if (Math.abs(uArrB[i]) > maxUB) maxUB = Math.abs(uArrB[i]);
+                }
+                if (maxUB < 1e-5) maxUB = 0.01;
+                const phi0B = estimateInitialPhaseAtCenter(uArrB, omegaB, dt);
+                kinB = {
+                    uArr: uArrB, vArr: vArrB, aArr: aArrB,
+                    maxU: maxUB,
+                    fHz: fHzB, omega: omegaB, phi0: phi0B,
+                    vMaxTheo: maxUB * omegaB,
+                    aMaxTheo: maxUB * omegaB * omegaB
+                };
+            }
+        }
+
         kinSnapshotData = {
             uArr, vArr, aArr,
             maxU, maxV, maxA,
             fHz, omega, phi0,
             vMaxTheo, aMaxTheo,
-            totalTime: totalTimeOnScreen
+            totalTime: totalTimeOnScreen,
+            channelB: kinB
         };
 
         // Cập nhật nội dung phương trình cho nút Kết quả (định dạng lũy thừa 10 chuẩn vật lý)
@@ -928,7 +1027,7 @@ async function checkAppVersion() {
             hudEl.style.left = '14px';
         }
         const resBtn = document.getElementById('kinResultBtn');
-        if (resBtn) { resBtn.textContent = "📊 Kết quả"; resBtn.className = "btn-blue"; }
+        if (resBtn) { resBtn.textContent = "Kết quả"; resBtn.className = "btn-blue"; }
 
         const overlay = document.getElementById('kinematicsModalOverlay');
         overlay.style.display = 'flex';
@@ -953,7 +1052,7 @@ async function checkAppVersion() {
         const btn = document.getElementById('kinResultBtn');
         if (hud) hud.style.display = showKinematicsResult ? 'block' : 'none';
         if (btn) {
-            btn.textContent = showKinematicsResult ? "📊 Ẩn kết quả" : "📊 Kết quả";
+            btn.textContent = showKinematicsResult ? "Ẩn kết quả" : "Kết quả";
             btn.className = showKinematicsResult ? "btn-orange" : "btn-blue";
         }
     }
@@ -1020,20 +1119,42 @@ async function checkAppVersion() {
         const { uArr, vArr, aArr, maxU, maxV, maxA } = kinSnapshotData;
         const N = uArr.length;
         const step = Math.max(1, Math.floor(N / (cw * 2)));
-        const scaleFactor = 0.36 * ch; // Tỷ lệ chuẩn hóa biên độ 3 đồ thị nằm gọn trong lưới tọa độ
+        const zoomY = (typeof currentZoomY === 'number' && currentZoomY > 0) ? currentZoomY : 1.0;
+        const uVisualScale = Math.min(0.46 * ch, Math.max(0.18 * ch, maxU * zoomY * (ch / 2)));
 
+        // Vẽ đường u(t) bám sát đúng biên độ thực & vị trí trục tung trên màn hình dao động ký
+        function plotTrueDisplacementCurve(arr, color, lineWidth, dashPattern = []) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.setLineDash(dashPattern);
+            for (let i = 0; i < N; i += step) {
+                const x = (i / (N - 1)) * cw;
+                let y = ch / 2 - (arr[i] * zoomY * ch / 2);
+                y = Math.max(2, Math.min(ch - 2, y));
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Vẽ đường v(t) và a(t) đồng tỷ lệ với biên độ hiển thị của u(t) để quan sát rõ độ lệch pha π/2 và π
         function plotNormalizedCurve(arr, maxVal, color, lineWidth, dashPattern = []) {
             ctx.save();
             ctx.beginPath();
             ctx.strokeStyle = color;
             ctx.lineWidth = lineWidth;
             ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
             ctx.setLineDash(dashPattern);
             for (let i = 0; i < N; i += step) {
                 const x = (i / (N - 1)) * cw;
-                // Giới hạn biên độ hiển thị an toàn trong [-1.08, 1.08] để không tràn vượt khung canvas
-                const normVal = Math.max(-1.08, Math.min(1.08, arr[i] / maxVal));
-                const y = ch / 2 - normVal * scaleFactor;
+                const normVal = Math.max(-1.15, Math.min(1.15, arr[i] / maxVal));
+                const y = ch / 2 - normVal * uVisualScale;
                 if (i === 0) ctx.moveTo(x, y);
                 else ctx.lineTo(x, y);
             }
@@ -1044,12 +1165,12 @@ async function checkAppVersion() {
         const showV = (kinDisplayMode === 'uv' || kinDisplayMode === 'all');
         const showA = (kinDisplayMode === 'ua' || kinDisplayMode === 'all');
 
-        // 1. Đồ thị u-t (Màu Xanh dương)
-        plotNormalizedCurve(uArr, maxU, '#2563eb', 2.8);
+        // 1. Đồ thị u-t (Màu Xanh dương — bám sát hình dạng & biên độ thực)
+        plotTrueDisplacementCurve(uArr, '#2563eb', 2.8);
         // 2. Đồ thị v-t (Màu Xanh lá)
-        if (showV) plotNormalizedCurve(vArr, maxV, '#16a34a', 2.6);
+        if (showV) plotNormalizedCurve(vArr, maxV, '#16a34a', 2.4);
         // 3. Đồ thị a-t (Màu Đỏ)
-        if (showA) plotNormalizedCurve(aArr, maxA, '#dc2626', 2.5);
+        if (showA) plotNormalizedCurve(aArr, maxA, '#dc2626', 2.3);
 
         // Chú thích trực tiếp trên góc phải đồ thị
         let labelY = 12;
@@ -1065,24 +1186,53 @@ async function checkAppVersion() {
     }
 
     function updateToolbarButtonsVisibility() {
-        if (getDisplayMode() === 'dbMeter') {
-            if (btnCalib) btnCalib.style.display = 'inline-block';
-        } else {
-            if (btnCalib) btnCalib.style.display = 'none';
+        const isOsc = (getDisplayMode() === 'oscilloscope');
+        const btnOscCalib = document.getElementById('btnOscCalib');
+        if (btnOscCalib) {
+            btnOscCalib.style.display = isOsc ? 'inline-block' : 'none';
+            btnOscCalib.textContent = (typeof oscAutoLiveEnabled !== 'undefined' && oscAutoLiveEnabled)
+                ? 'Hiệu chỉnh biên độ (Tự động)'
+                : 'Hiệu chỉnh biên độ';
+        }
+        if (btnCalib) {
+            btnCalib.style.display = isOsc ? 'none' : 'inline-block';
+            btnCalib.textContent = 'Hiệu chuẩn';
         }
         updateManualAnalysisButtonState();
         if (typeof updateAnalysisButtonState === 'function') updateAnalysisButtonState();
+        if (typeof updateReportSyncButtonsVisibility === 'function') updateReportSyncButtonsVisibility();
+    }
+
+    function updateReportSyncButtonsVisibility() {
+        const isContinuous = isContinuousMode || (modeSelect && modeSelect.value === 'continuous');
+        const syncBtnIds = [
+            'btnSyncFftReport',
+            'btnSyncTwoSourceReport',
+            'btnSyncKinematicsReport',
+            'btnSyncDbReport'
+        ];
+        syncBtnIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.style.setProperty('display', isContinuous ? 'none' : 'inline-flex', 'important');
+            }
+        });
     }
 
     displayModeSelect.addEventListener('change', () => {
+        const wasRunning = !isPaused;
         if (getDisplayMode() !== 'oscilloscope') resetManualAnalysisState();
+        if (wasRunning) {
+            safeStopAndResetBuffersOnModeSwitch("Đã chuyển chức năng hiển thị — Bấm <span class='info-badge'>Đo / Dừng</span> để đo mới.");
+        }
         updateToolbarButtonsVisibility();
         updateAnalysisButtonState();
-        drawFrame();
+        drawFrame(wasRunning);
         saveAppState();
     });
 
     channelModeSelect.addEventListener('change', () => {
+        const wasRunning = !isPaused;
         resetManualAnalysisState();
         if (getActiveChannelMode() === '1') {
             document.getElementById('cardChannelB').style.display = 'none';
@@ -1092,13 +1242,20 @@ async function checkAppVersion() {
             }
         } else {
             document.getElementById('cardChannelB').style.display = 'flex';
+            dbHistoryA = [];
             dbHistoryB = [];
+            selectedBarIndexA = -1;
             selectedBarIndexB = -1;
+            dbStartTime = 0;
+            lastDbSampleTime = 0;
             if (typeof closeFFTModal === 'function') closeFFTModal();
             if (typeof closeKinematicsModal === 'function' && isKinematicsModalOpen) closeKinematicsModal();
         }
+        if (wasRunning) {
+            safeStopAndResetBuffersOnModeSwitch("Đã chuyển chế độ nguồn âm — Bấm <span class='info-badge'>Đo / Dừng</span> để đo đồng bộ.");
+        }
         updateToolbarButtonsVisibility();
-        updateUIState(); drawFrame(); saveAppState();
+        updateUIState(); drawFrame(wasRunning); saveAppState();
         if (typeof window.syncChannelModeToReport === 'function') {
             window.syncChannelModeToReport(getActiveChannelMode() === '2');
         }
@@ -1114,7 +1271,7 @@ async function checkAppVersion() {
             await initAudioChannel('A', micSelectA.value);
         }
     });
-    btnStartB.addEventListener('click', async () => { if (channelConfig.B.active) { stopAudioChannel('B'); updateUIState(); drawFrame(); } else { await initAudioChannel('B', micSelectB.value); } });
+    btnStartB.addEventListener('click', async () => { if (channelConfig.B.active) { resetManualAnalysisState(); stopAudioChannel('B'); updateUIState(); drawFrame(); } else { await initAudioChannel('B', micSelectB.value); } });
     micSelectA.addEventListener('change', (e) => { if (channelConfig.A.active) initAudioChannel('A', e.target.value); saveAppState(); });
     micSelectB.addEventListener('change', (e) => { if (channelConfig.B.active) initAudioChannel('B', e.target.value); saveAppState(); });
     micSelectA.addEventListener('focus', () => { isSelectActive = true; });
@@ -1136,12 +1293,69 @@ async function checkAppVersion() {
     }
     window.addEventListener('resize', resizeCanvas);
 
+    function getRecordedTimeBounds() {
+        const sr = sampleRate || 48000;
+        let minAvailSamples = Infinity;
+        let hasActive = false;
+        ['A', 'B'].forEach((ch) => {
+            const cfg = channelConfig[ch];
+            if (cfg && cfg.active && cfg.data && cfg.index > 2) {
+                hasActive = true;
+                const avail = Math.min(cfg.index, cfg.data.length);
+                if (avail < minAvailSamples) minAvailSamples = avail;
+            }
+        });
+        if (!hasActive || !Number.isFinite(minAvailSamples) || minAvailSamples <= 2) {
+            return { minTime: 0.0005, maxTime: 2.0, availSamples: 0 };
+        }
+        const recordedSec = minAvailSamples / sr;
+        const maxTime = isPaused
+            ? Math.max(0.0005, Math.min(2.0, recordedSec))
+            : 2.0;
+        return { minTime: 0.0005, maxTime, availSamples: minAvailSamples };
+    }
+
+    function findCenteredZeroCrossingIdx(cfg) {
+        const len = cfg.data.length;
+        const avail = Math.min(cfg.index, len);
+        const startAvail = cfg.index - avail;
+        const midIdx = startAvail + Math.floor(avail / 2);
+        const searchHalf = Math.min(Math.floor(avail / 4), Math.max(64, Math.floor((sampleRate || 48000) / 60)));
+        if (searchHalf <= 4) return midIdx;
+
+        let peak = 0;
+        for (let k = -searchHalf; k <= searchHalf; k += 2) {
+            const idx = (((midIdx + k) % len) + len) % len;
+            const a = Math.abs(cfg.data[idx]);
+            if (a > peak) peak = a;
+        }
+        if (peak < 0.008) return midIdx;
+
+        const hysteresis = peak * 0.1;
+        for (let step = 0; step < searchHalf - 4; step++) {
+            const candidates = step === 0 ? [midIdx] : [midIdx - step, midIdx + step];
+            for (const c of candidates) {
+                if (c - 4 < startAvail || c >= cfg.index) continue;
+                const iCurr = ((c % len) + len) % len;
+                const iPrev = (((c - 1) % len) + len) % len;
+                const vPrev = cfg.data[iPrev], vCurr = cfg.data[iCurr];
+                if (vPrev <= 0 && vCurr > 0) {
+                    const iBack = (((c - 4) % len) + len) % len;
+                    if (cfg.data[iBack] < -hysteresis || (vCurr - vPrev) > peak * 0.02) {
+                        return c;
+                    }
+                }
+            }
+        }
+        return midIdx;
+    }
+
     function resolveChannelCenterIdx(cfg, channelKey, samplesNeeded) {
         if (!cfg || !cfg.active || !cfg.data || cfg.index <= 2) return 0;
         const computeOffsetForChannel = () => {
             if (isContinuousMode) return Math.floor(samplesNeeded / 2);
             // Ở chế độ 2 nguồn tự dừng: đồng bộ gốc thời gian t = 0 của Kênh B theo Kênh A để bảo toàn độ lệch pha Δφ
-            if (channelKey === 'B' && getActiveChannelMode() === '2' && channelConfig.A.active && channelConfig.A.index > samplesNeeded) {
+            if (channelKey === 'B' && getActiveChannelMode() === '2' && channelConfig.A.active && channelConfig.A.index > 2) {
                 const centerA = resolveChannelCenterIdx(channelConfig.A, 'A', samplesNeeded);
                 return channelConfig.A.index - centerA;
             }
@@ -1151,8 +1365,12 @@ async function checkAppVersion() {
         if (isPaused) {
             const cached = (channelKey === 'A') ? frozenCenterIdxA : frozenCenterIdxB;
             if (cached !== null) return cached;
-            const offset = computeOffsetForChannel();
-            const centerIdx = cfg.index - offset;
+            let centerIdx;
+            if (channelKey === 'B' && getActiveChannelMode() === '2' && channelConfig.A.active && channelConfig.A.index > 2) {
+                centerIdx = resolveChannelCenterIdx(channelConfig.A, 'A', samplesNeeded);
+            } else {
+                centerIdx = findCenteredZeroCrossingIdx(cfg);
+            }
             if (channelKey === 'A') frozenCenterIdxA = centerIdx;
             else if (channelKey === 'B') frozenCenterIdxB = centerIdx;
             return centerIdx;
@@ -1172,9 +1390,10 @@ async function checkAppVersion() {
         const offset = cfg.index - centerIdx;
         const startIdx = centerIdx - halfSamples;
         const len = cfg.data.length;
+        const ampGain = (channelKey === 'B') ? oscAmpGainB : oscAmpGainA;
         const slice = new Float32Array(samplesNeeded);
         for (let i = 0; i < samplesNeeded; i++) {
-            slice[i] = cfg.data[((startIdx + i) % len + len) % len];
+            slice[i] = cfg.data[((startIdx + i) % len + len) % len] * ampGain;
         }
         return { slice, startIdx, centerIdx, halfSamples, offset, samplesNeeded };
     }
@@ -1414,10 +1633,20 @@ async function checkAppVersion() {
         // Sử dụng đúng N = winInfo.samplesNeeded khớp 100% với drawWaveform
         const N = winInfo.samplesNeeded;
         const halfN = (typeof winInfo.halfSamples === 'number') ? winInfo.halfSamples : Math.floor(N / 2);
+        const smoothedDisplay = (channelConfig.A && channelConfig.A.data && typeof computeSmoothedDisplaySlice === 'function')
+            ? computeSmoothedDisplaySlice(channelConfig.A.data, channelConfig.A.data.length, channelConfig.A.index, winInfo.startIdx, N, oscAmpGainA)
+            : null;
         const coords = manualPoints.map((pt, index) => {
             const localIdx = pt.absIdx - winInfo.startIdx;
             const x = (width / 2) + ((localIdx - halfN) / N) * width;
-            const y = Math.max(0, Math.min(height, height / 2 - (pt.y * currentZoomY * height / 2)));
+            let dispY = pt.y;
+            if (smoothedDisplay && smoothedDisplay.length === N) {
+                const clampedLocal = Math.max(0, Math.min(N - 1, localIdx));
+                const i0 = Math.max(0, Math.min(N - 2, Math.floor(clampedLocal)));
+                const frac = Math.max(0, Math.min(1, clampedLocal - i0));
+                dispY = smoothedDisplay[i0] + frac * (smoothedDisplay[i0 + 1] - smoothedDisplay[i0]);
+            }
+            const y = Math.max(0, Math.min(height, height / 2 - (dispY * currentZoomY * height / 2)));
             return { x, y, label: index === 0 ? 'P₁' : 'P₂', color: index === 0 ? '#f59e0b' : '#10b981' };
         });
 
@@ -1472,7 +1701,7 @@ async function checkAppVersion() {
         drawFrame();
 
         if (!res) {
-            infoMessageText.innerHTML = "⚠️ Hai điểm quá gần nhau hoặc biên độ sóng quá nhỏ. Hãy chọn 2 điểm cách xa nhau hơn!";
+            infoMessageText.innerHTML = "Hai điểm quá gần nhau hoặc biên độ sóng quá nhỏ. Hãy chọn 2 điểm cách xa nhau hơn!";
             infoMessageText.style.color = "#dc2626";
             return;
         }
@@ -1495,20 +1724,19 @@ async function checkAppVersion() {
         const hudBody = document.getElementById('manualAnalysisHudBody');
         if (hud && hudBody) {
             const hudTitle = hud.querySelector('.ma-header span');
-            if (hudTitle) hudTitle.textContent = "📐 KẾT QUẢ PHÂN TÍCH 2 ĐIỂM & ĐỐI CHIẾU TỰ ĐỘNG";
+            if (hudTitle) hudTitle.textContent = "KẾT QUẢ PHÂN TÍCH 2 ĐIỂM & ĐỐI CHIẾU TỰ ĐỘNG";
             hudBody.innerHTML = `
                 <div class="ma-grid">
                     <div>• Khoảng thời gian Δt: <span class="ma-val-manual">${res.dt_ms.toFixed(2)} ms</span></div>
                     <div>• Độ lệch pha Δφ: <span class="ma-val-manual">${res.deltaPhiRad.toFixed(2)} rad (${res.deltaPhiDeg.toFixed(1)}°)</span></div>
                     <div>• Chu kỳ đo 2 điểm (T): <span class="ma-val-manual">${res.T_ms.toFixed(2)} ms</span></div>
                     <div>• Tần số đo 2 điểm (f): <span class="ma-val-manual">${res.f_Hz.toFixed(2)} Hz</span></div>
-                    <div>• Chu kỳ tự động (T<sub>auto</sub>): <span class="ma-val-auto">${autoFreq > 0 ? autoT_ms.toFixed(2) + ' ms' : '--'}</span></div>
-                    <div>• Tần số tự động (f<sub>auto</sub>): <span class="ma-val-auto">${autoFreq > 0 ? autoFreq.toFixed(2) + ' Hz' : '--'}</span></div>
+                    <div>• Tần số tự động (f<sub>auto</sub>): <span class="ma-val-auto">${autoFreq > 0 ? autoFreq.toFixed(2) + 'Hz' : '--'}</span></div>
                 </div>
                 <div style="margin-top:6px; padding-top:5px; border-top:1px dashed rgba(255,255,255,0.18); font-size:11.5px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                     <span>Công thức: <i>T = 2π·Δt / Δφ</i> &nbsp;|&nbsp; <i>f = 1 / T</i></span>
                     <span>Sai số tương đối δ: <span class="ma-val-err">${relErrorPct !== null ? relErrorPct.toFixed(2) + '%' : 'Chưa xác định'}</span></span>
-                    <button type="button" onclick="syncFeatureToReport('osc')" style="background:#059669; color:#ffffff; border:none; border-radius:4px; padding:3px 9px; font-size:11px; font-weight:700; cursor:pointer;" title="Đồng bộ kết quả phân tích đồ thị này sang Phần I báo cáo">🔄 Đồng bộ báo cáo</button>
+                    ${!(isContinuousMode || (modeSelect && modeSelect.value === 'continuous')) ? `<button type="button" onclick="syncFeatureToReport('osc')" style="background:#059669; color:#ffffff; border:none; border-radius:4px; padding:3px 9px; font-size:11px; font-weight:700; cursor:pointer;" title="Đồng bộ kết quả phân tích đồ thị này sang Phần I báo cáo"> Đồng bộ báo cáo</button>` : ''}
                 </div>
             `;
             hud.style.display = 'block';
@@ -1592,23 +1820,20 @@ async function checkAppVersion() {
         const winA = getVisibleChannelWindow('A');
         const winB = getVisibleChannelWindow('B');
         if (!winA || !winB) {
-            alert("⚠️ Chưa đủ dữ liệu sóng ở Kênh A và Kênh B để phân tích!");
+            alert("Chưa đủ dữ liệu sóng ở Kênh A và Kênh B để phân tích!");
             return;
         }
         isTwoSourceGraphAnalysisMode = true;
         isManualAnalysisMode = false;
         manualPoints = [];
         draggingTwoSourcePoint = null;
-        btnManualAnalysis.textContent = "📐 Đang phân tích 4 điểm (Thoát)";
+        btnManualAnalysis.textContent = "Đang phân tích 4 điểm (Thoát)";
         btnManualAnalysis.className = "btn-orange";
 
-        if (resetPoints || !Array.isArray(twoSourcePoints.A) || twoSourcePoints.A.length < 2) {
-            twoSourcePoints.A = findDefaultTwoPointsForChannel(winA, 'A');
+        if (resetPoints) {
+            twoSourcePoints = { A: [], B: [] };
         }
-        if (resetPoints || !Array.isArray(twoSourcePoints.B) || twoSourcePoints.B.length < 2) {
-            twoSourcePoints.B = findDefaultTwoPointsForChannel(winB, 'B');
-        }
-        updateTwoSourceGraphAnalysisDisplay(winA, winB);
+        updateTwoSourceGraphAnalysisDisplay(winA, winB, "Chế độ 2 nguồn: Chọn 4 điểm (2 điểm trên Đồ thị 1 Kênh A và 2 điểm trên Đồ thị 2 Kênh B). Bảng kết quả hiển thị sau khi chọn xong 4 điểm.");
     }
 
     function updateTwoSourceGraphAnalysisDisplay(winA, winB, statusPrompt = null) {
@@ -1617,75 +1842,66 @@ async function checkAppVersion() {
         const autoTA_ms = autoFA > 0 ? (1000.0 / autoFA) : 0;
         const autoTB_ms = autoFB > 0 ? (1000.0 / autoFB) : 0;
 
-        const resA = (Array.isArray(twoSourcePoints.A) && twoSourcePoints.A.length === 2)
+        const countA = Array.isArray(twoSourcePoints.A) ? twoSourcePoints.A.length : 0;
+        const countB = Array.isArray(twoSourcePoints.B) ? twoSourcePoints.B.length : 0;
+        const totalPicked = Math.min(2, countA) + Math.min(2, countB);
+
+        const resA = (countA === 2)
             ? calculateFromGraphClicks(twoSourcePoints.A[0], twoSourcePoints.A[1], winA, 'A')
             : null;
-        const resB = (Array.isArray(twoSourcePoints.B) && twoSourcePoints.B.length === 2)
+        const resB = (countB === 2)
             ? calculateFromGraphClicks(twoSourcePoints.B[0], twoSourcePoints.B[1], winB, 'B')
             : null;
+
+        const hasAllFourPoints = (countA >= 2 && countB >= 2 && resA && resB);
 
         const dispFA = resA ? resA.f_Hz : autoFA;
         const dispFB = resB ? resB.f_Hz : autoFB;
         const dispTA_ms = resA ? resA.T_ms : autoTA_ms;
         const dispTB_ms = resB ? resB.T_ms : autoTB_ms;
 
-        const avgFreq = (autoFA > 0 && autoFB > 0)
-            ? ((autoFA + autoFB) / 2)
-            : (autoFA > 0 ? autoFA : (autoFB > 0 ? autoFB : ((dispFA > 0 && dispFB > 0) ? (dispFA + dispFB) / 2 : (dispFA || dispFB))));
-
-        const autoPhaseRad = (avgFreq > 0 && channelConfig.A.data && channelConfig.B.data)
-            ? calculatePhaseDifference(channelConfig.A.data, channelConfig.B.data, avgFreq, sampleRate, channelConfig.A.index, channelConfig.B.index)
-            : 0;
-        const autoPhaseDeg = (autoPhaseRad * 180.0) / Math.PI;
-
-        let phaseStateText = "Chưa xác định";
-        if (dispFA > 10 && dispFB > 10 && Math.abs(dispFA - dispFB) > 3.0) {
-            phaseStateText = `Khác tần số (Sóng phách f_phách = ${Math.abs(dispFA - dispFB).toFixed(1)} Hz)`;
-        } else if (avgFreq > 0) {
-            const absPhi = Math.abs(autoPhaseRad);
-            if (absPhi <= 0.15) phaseStateText = "Hai nguồn cùng pha (Δφ ≈ 0)";
-            else if (Math.abs(absPhi - Math.PI) <= 0.15) phaseStateText = "Hai nguồn ngược pha (Δφ ≈ ±π)";
-            else if (Math.abs(absPhi - Math.PI / 2) <= 0.15) phaseStateText = "Hai nguồn vuông pha (Δφ ≈ ±π/2)";
-            else phaseStateText = autoPhaseRad > 0 ? "Nguồn B sớm pha hơn nguồn A" : "Nguồn B trễ pha hơn nguồn A";
-        }
-
         drawFrame();
 
         if (statusPrompt) {
             infoMessageText.innerHTML = statusPrompt;
             infoMessageText.style.color = "#7c3aed";
+        } else if (!hasAllFourPoints) {
+            const nextHint = countA < 2
+                ? `Chọn điểm thứ ${countA + 1}/2 trên Đồ thị 1 (Kênh A)`
+                : `Đã đủ 2 điểm Kênh A; chọn điểm thứ ${countB + 1}/2 trên Đồ thị 2 (Kênh B)`;
+            infoMessageText.innerHTML =
+                `Đã chọn <b>${totalPicked}/4 điểm</b> (Kênh A: ${Math.min(2, countA)}/2, Kênh B: ${Math.min(2, countB)}/2) — ${nextHint}. Bảng kết quả hiển thị sau khi chọn xong 4 điểm.`;
+            infoMessageText.style.color = "#7c3aed";
         } else {
             infoMessageText.innerHTML =
-                `4 điểm (2 điểm/đồ thị): ` +
-                `<span class="channel-tag-a">Kênh A: T<sub>A</sub>=${dispTA_ms > 0 ? dispTA_ms.toFixed(2) + ' ms' : '--'} (${dispFA > 0 ? dispFA.toFixed(1) + ' Hz' : '--'})</span> | ` +
-                `<span class="channel-tag-b">Kênh B: T<sub>B</sub>=${dispTB_ms > 0 ? dispTB_ms.toFixed(2) + ' ms' : '--'} (${dispFB > 0 ? dispFB.toFixed(1) + ' Hz' : '--'})</span> | ` +
-                `<span class="info-badge">Δφ = ${autoPhaseRad.toFixed(2)} rad (${autoPhaseDeg.toFixed(1)}°)</span>`;
+                `Đã chọn đủ 4/4 điểm: ` +
+                `<span class="channel-tag-a">Kênh A: T<sub>A</sub>=${dispTA_ms > 0 ? dispTA_ms.toFixed(2) + 'ms' : '--'} (${dispFA > 0 ? dispFA.toFixed(1) + 'Hz' : '--'})</span> | ` +
+                `<span class="channel-tag-b">Kênh B: T<sub>B</sub>=${dispTB_ms > 0 ? dispTB_ms.toFixed(2) + 'ms' : '--'} (${dispFB > 0 ? dispFB.toFixed(1) + 'Hz' : '--'})</span>`;
             infoMessageText.style.color = "#0f172a";
         }
 
         const hud = document.getElementById('manualAnalysisHud');
         const hudBody = document.getElementById('manualAnalysisHudBody');
         if (hud && hudBody) {
-            const hudTitle = hud.querySelector('.ma-header span');
-            if (hudTitle) hudTitle.textContent = "📐 KẾT QUẢ PHÂN TÍCH 4 ĐIỂM (2 ĐIỂM / ĐỒ THỊ)";
-            hudBody.innerHTML = `
-                <div class="ma-grid">
-                    <div>• Đồ thị 1 (P<sub>A1</sub>, P<sub>A2</sub>): Δt<sub>A</sub> = <span class="ma-val-manual">${resA ? resA.dt_ms.toFixed(2) + ' ms' : '--'}</span></div>
-                    <div>• Chu kỳ Đồ thị 1 (T<sub>A</sub>): <span class="ma-val-manual">${dispTA_ms > 0 ? dispTA_ms.toFixed(2) + ' ms' : '--'}</span> <span style="color:#94a3b8;">(f<sub>A</sub> = ${dispFA > 0 ? dispFA.toFixed(1) + ' Hz' : '--'})</span></div>
-                    <div>• Đồ thị 2 (P<sub>B1</sub>, P<sub>B2</sub>): Δt<sub>B</sub> = <span class="ma-val-auto">${resB ? resB.dt_ms.toFixed(2) + ' ms' : '--'}</span></div>
-                    <div>• Chu kỳ Đồ thị 2 (T<sub>B</sub>): <span class="ma-val-auto">${dispTB_ms > 0 ? dispTB_ms.toFixed(2) + ' ms' : '--'}</span> <span style="color:#94a3b8;">(f<sub>B</sub> = ${dispFB > 0 ? dispFB.toFixed(1) + ' Hz' : '--'})</span></div>
-                    <div>• Độ lệch pha 2 nguồn (Δφ): <span class="ma-val-manual">${autoPhaseRad.toFixed(2)} rad (${autoPhaseDeg.toFixed(1)}°)</span></div>
-                    <div>• Chu kỳ tự động (T<sub>A0</sub> / T<sub>B0</sub>): <span style="color:#cbd5e1; font-weight:600;">${autoTA_ms > 0 ? autoTA_ms.toFixed(2) : '--'} / ${autoTB_ms > 0 ? autoTB_ms.toFixed(2) : '--'} ms</span></div>
-                </div>
-                <div style="margin-top:6px; padding-top:5px; border-top:1px dashed rgba(255,255,255,0.18); font-size:11.5px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                    <span>Trạng thái: <b style="color:#38bdf8;">${phaseStateText}</b></span>
-                    <div style="display:flex; gap:6px; align-items:center;">
-                        <button type="button" onclick="startTwoSourceGraphAnalysis(true)" style="background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:4px; padding:2px 8px; font-size:11px; cursor:pointer;">🔄 Đặt lại 4 mốc</button>
-                        <button type="button" onclick="syncFeatureToReport('twoSource')" style="background:#059669; color:#ffffff; border:none; border-radius:4px; padding:3px 9px; font-size:11px; font-weight:700; cursor:pointer;" title="Đồng bộ kết quả 2 nguồn sang báo cáo">🔄 Đồng bộ báo cáo</button>
+            if (!hasAllFourPoints) {
+                hud.style.display = 'none';
+            } else {
+                const hudTitle = hud.querySelector('.ma-header span');
+                if (hudTitle) hudTitle.textContent = "KẾT QUẢ PHÂN TÍCH ĐIỂM 2 NGUỒN (XÁC ĐỊNH T, f)";
+                hudBody.innerHTML = `
+                    <div class="ma-grid">
+                        <div>• Đồ thị 1 (P<sub>A1</sub>, P<sub>A2</sub>): Δt<sub>A</sub> = <span class="ma-val-manual">${resA ? resA.dt_ms.toFixed(2) + 'ms' : '--'}</span></div>
+                        <div>• Chu kỳ Đồ thị 1 (T<sub>A</sub>): <span class="ma-val-manual">${dispTA_ms > 0 ? dispTA_ms.toFixed(2) + 'ms' : '--'}</span> <span style="color:#94a3b8;">(f<sub>A</sub> = ${dispFA > 0 ? dispFA.toFixed(1) + 'Hz' : '--'})</span></div>
+                        <div>• Đồ thị 2 (P<sub>B1</sub>, P<sub>B2</sub>): Δt<sub>B</sub> = <span class="ma-val-auto">${resB ? resB.dt_ms.toFixed(2) + 'ms' : '--'}</span></div>
+                        <div>• Chu kỳ Đồ thị 2 (T<sub>B</sub>): <span class="ma-val-auto">${dispTB_ms > 0 ? dispTB_ms.toFixed(2) + 'ms' : '--'}</span> <span style="color:#94a3b8;">(f<sub>B</sub> = ${dispFB > 0 ? dispFB.toFixed(1) + 'Hz' : '--'})</span></div>
                     </div>
-                </div>
-            `;
-            hud.style.display = 'block';
+                    <div style="margin-top:6px; padding-top:5px; border-top:1px dashed rgba(255,255,255,0.18); font-size:11.5px; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:6px;">
+                        <button type="button" onclick="startTwoSourceGraphAnalysis(true)" style="background:#334155; color:#f8fafc; border:1px solid #475569; border-radius:4px; padding:2px 8px; font-size:11px; cursor:pointer;">Đặt lại 4 mốc</button>
+                        ${!(isContinuousMode || (modeSelect && modeSelect.value === 'continuous')) ? `<button type="button" onclick="syncFeatureToReport('twoSource')" style="background:#059669; color:#ffffff; border:none; border-radius:4px; padding:3px 9px; font-size:11px; font-weight:700; cursor:pointer;" title="Đồng bộ kết quả 2 nguồn sang báo cáo">Đồng bộ báo cáo</button>` : ''}
+                    </div>
+                `;
+                hud.style.display = 'block';
+            }
         }
     }
 
@@ -1997,7 +2213,7 @@ async function checkAppVersion() {
                     updateTwoSourceGraphAnalysisDisplay(
                         winA,
                         winB,
-                        `Đã chọn <span class='info-badge'>${p1Name}</span> trên ${chLabel}. Hãy chọn tiếp <span class='info-badge'>${p2Name}</span> trên ${chLabel}.`
+                        `Đã chọn <span class='info-badge'>${p1Name}</span> trên ${chLabel} (${Math.min(2, twoSourcePoints.A.length) + Math.min(2, twoSourcePoints.B.length)}/4 điểm). Hãy chọn tiếp <span class='info-badge'>${p2Name}</span> trên ${chLabel}.`
                     );
                 } else {
                     if (twoSourcePoints[targetCh][0].absIdx > twoSourcePoints[targetCh][1].absIdx) {
@@ -2092,8 +2308,9 @@ async function checkAppVersion() {
 
     canvas.addEventListener('wheel', (e) => {
         e.preventDefault(); isUserZoomed = true;
+        const bounds = getRecordedTimeBounds();
         if (e.deltaY < 0) { totalTimeOnScreen *= 0.88; currentZoomY *= 1.12; } else { totalTimeOnScreen *= 1.12; currentZoomY /= 1.12; }
-        totalTimeOnScreen = Math.max(0.0005, Math.min(totalTimeOnScreen, 5.0));
+        totalTimeOnScreen = Math.max(bounds.minTime, Math.min(totalTimeOnScreen, bounds.maxTime));
         currentZoomY = Math.max(0.1, Math.min(currentZoomY, 50.0));
         if (isPaused) drawFrame();
     }, { passive: false });
@@ -2112,14 +2329,20 @@ async function checkAppVersion() {
             touchBaseTimeOnScreen = totalTimeOnScreen;
             touchBaseZoomY = currentZoomY;
         } else if (e.touches.length === 1) {
+            if (getDisplayMode() !== 'oscilloscope' || isManualAnalysisMode || isTwoSourceGraphAnalysisMode) {
+                lastTapTimestamp = 0;
+                return;
+            }
             const now = performance.now();
             if (now - lastTapTimestamp < 300) {
+                const bounds = getRecordedTimeBounds();
+                const refFreq = (lockedFrequency > 0) ? lockedFrequency : ((detectedFrequency > 0) ? detectedFrequency : 440);
                 isUserZoomed = false;
                 currentZoomY = 2.0;
-                detectedFrequency = 0;
-                lockedFrequency = 440;
-                totalTimeOnScreen = 5 * (1.0 / 440);
+                totalTimeOnScreen = Math.max(0.002, Math.min(5 * (1.0 / refFreq), bounds.maxTime));
                 if (isPaused) drawFrame();
+                lastTapTimestamp = 0;
+                return;
             }
             lastTapTimestamp = now;
         }
@@ -2133,8 +2356,9 @@ async function checkAppVersion() {
             const currentDist = Math.hypot(dx, dy);
             if (currentDist > 0) {
                 const scale = currentDist / initialTouchDist;
+                const bounds = getRecordedTimeBounds();
                 isUserZoomed = true;
-                totalTimeOnScreen = Math.max(0.0005, Math.min(touchBaseTimeOnScreen / scale, 5.0));
+                totalTimeOnScreen = Math.max(bounds.minTime, Math.min(touchBaseTimeOnScreen / scale, bounds.maxTime));
                 currentZoomY = Math.max(0.1, Math.min(touchBaseZoomY * scale, 50.0));
                 if (isPaused) drawFrame();
             }
@@ -2148,12 +2372,28 @@ async function checkAppVersion() {
     });
     canvas.addEventListener('touchcancel', () => { initialTouchDist = 0; });
 
+    function getTwoSourceTimeBounds() {
+        const sr = sampleRate || 48000;
+        const dA = isTsPaused ? snapDataA : (channelConfig.A ? channelConfig.A.data : null);
+        const dB = isTsPaused ? snapDataB : (channelConfig.B ? channelConfig.B.data : null);
+        const idxA = isTsPaused ? snapIdxA : (channelConfig.A ? channelConfig.A.index : 0);
+        const idxB = isTsPaused ? snapIdxB : (channelConfig.B ? channelConfig.B.index : 0);
+        const availA = (dA && dA.length > 0 && idxA > 2) ? Math.min(idxA, dA.length) : 0;
+        const availB = (dB && dB.length > 0 && idxB > 2) ? Math.min(idxB, dB.length) : 0;
+        const minAvail = (availA > 0 && availB > 0) ? Math.min(availA, availB) : Math.max(availA, availB);
+        if (minAvail <= 2) return { minTime: 0.0005, maxTime: 2.0, availSamples: 0 };
+        const recordedSec = minAvail / sr;
+        const maxTime = isTsPaused ? Math.max(0.0005, Math.min(2.0, recordedSec)) : 2.0;
+        return { minTime: 0.0005, maxTime, availSamples: minAvail };
+    }
+
     const twoSourceCanvasElem = document.getElementById('twoSourceCanvas');
     if (twoSourceCanvasElem) {
         twoSourceCanvasElem.addEventListener('wheel', (e) => {
             e.preventDefault(); isUserZoomed = true;
+            const bounds = getTwoSourceTimeBounds();
             if (e.deltaY < 0) { totalTimeOnScreen *= 0.88; currentZoomY *= 1.12; } else { totalTimeOnScreen *= 1.12; currentZoomY /= 1.12; }
-            totalTimeOnScreen = Math.max(0.0005, Math.min(totalTimeOnScreen, 5.0));
+            totalTimeOnScreen = Math.max(bounds.minTime, Math.min(totalTimeOnScreen, bounds.maxTime));
             currentZoomY = Math.max(0.1, Math.min(currentZoomY, 50.0));
             if (isTsPaused) calculatePhaseAndDrawLive();
         }, { passive: false });
@@ -2174,8 +2414,9 @@ async function checkAppVersion() {
                 const currentDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
                 if (currentDist > 0) {
                     const scale = currentDist / tsTouchDist;
+                    const bounds = getTwoSourceTimeBounds();
                     isUserZoomed = true;
-                    totalTimeOnScreen = Math.max(0.0005, Math.min(tsBaseTime / scale, 5.0));
+                    totalTimeOnScreen = Math.max(bounds.minTime, Math.min(tsBaseTime / scale, bounds.maxTime));
                     currentZoomY = Math.max(0.1, Math.min(tsBaseZoomY * scale, 50.0));
                     if (isTsPaused) calculatePhaseAndDrawLive();
                 }
@@ -2491,6 +2732,7 @@ async function checkAppVersion() {
         if (isPaused) {
             resetManualAnalysisState();
             isPaused = false;
+            if (typeof syncExportReportButtonVisibility === "function") syncExportReportButtonVisibility();
             pauseButton.disabled = false;
             dbHistoryA = [];
             dbHistoryB = [];
@@ -2517,7 +2759,7 @@ async function checkAppVersion() {
             clearTimeout(stopTimer);
             pauseButton.textContent = "Đo / Dừng";
             pauseButton.className = "btn-green";
-            if (getDisplayMode() === "oscilloscope" && getActiveChannelMode() === "1" && !isContinuousMode) {
+            if (getDisplayMode() === "oscilloscope" && !isContinuousMode) {
                 infoMessageText.innerHTML = "Đã khóa sóng. Bấm <span class='info-badge'>Phân tích đồ thị</span> để chọn chức năng phân tích.";
             } else {
                 infoMessageText.innerHTML = isContinuousMode ? "Đã tạm dừng vẽ." : "Đã khóa sóng an toàn.";
@@ -2547,6 +2789,7 @@ async function checkAppVersion() {
         dbStartTime = 0;
         lastDbSampleTime = 0;
 
+        if (typeof syncExportReportButtonVisibility === "function") syncExportReportButtonVisibility();
         updateUIState();
         // Cập nhật thông báo sẵn sàng đo theo đúng kênh đang bật
         if (channelConfig.A.active || channelConfig.B.active) {
@@ -2649,7 +2892,7 @@ async function checkAppVersion() {
 
                 let curElapsed = selItem.elapsedMs !== undefined ? selItem.elapsedMs : (selectedIndex * 50);
                 let timeStr = curElapsed >= 1000 ? `${(curElapsed / 1000).toFixed(2)} s` : `${curElapsed} ms`;
-                let tooltipText = `📍 ${selItem.db.toFixed(1)} dB | t = ${timeStr}`;
+                let tooltipText = ` ${selItem.db.toFixed(1)} dB | t = ${timeStr}`;
 
                 ctx.save();
                 ctx.font = 'bold 11px "Be Vietnam Pro", sans-serif';
@@ -2704,10 +2947,10 @@ async function checkAppVersion() {
 
         if (mode === '2') {
             let subH = height / 2;
-            renderSingleDbChart(ctx, dbHistoryA, selectedBarIndexA, '🔴 KÊNH A - MỨC CƯỜNG ĐỘ ÂM (dB)', '#dc2626', 0, 0, width, subH);
-            renderSingleDbChart(ctx, dbHistoryB, selectedBarIndexB, '🔵 KÊNH B - MỨC CƯỜNG ĐỘ ÂM (dB)', '#2563eb', 0, subH, width, subH);
+            renderSingleDbChart(ctx, dbHistoryA, selectedBarIndexA, 'KÊNH A - MỨC CƯỜNG ĐỘ ÂM (dB)', '#dc2626', 0, 0, width, subH);
+            renderSingleDbChart(ctx, dbHistoryB, selectedBarIndexB, 'KÊNH B - MỨC CƯỜNG ĐỘ ÂM (dB)', '#2563eb', 0, subH, width, subH);
         } else {
-            renderSingleDbChart(ctx, dbHistoryA, selectedBarIndexA, '🔴 KÊNH A - MỨC CƯỜNG ĐỘ ÂM (dB)', '#10b981', 0, 0, width, height);
+            renderSingleDbChart(ctx, dbHistoryA, selectedBarIndexA, 'KÊNH A - MỨC CƯỜNG ĐỘ ÂM (dB)', '#10b981', 0, 0, width, height);
         }
     }
 
@@ -2736,20 +2979,25 @@ async function checkAppVersion() {
         }
 
         canvasCtx.fillStyle = '#f8fafc'; canvasCtx.fillRect(0, 0, width, height);
-        if (!isUserZoomed) totalTimeOnScreen = Math.max(0.002, Math.min(5 * (1.0 / ((lockedFrequency > 0) ? lockedFrequency : 440)), 2.4));
+        const timeBounds = getRecordedTimeBounds();
+        if (!isUserZoomed) {
+            totalTimeOnScreen = Math.max(0.002, Math.min(5 * (1.0 / ((lockedFrequency > 0) ? lockedFrequency : 440)), timeBounds.maxTime));
+        } else {
+            totalTimeOnScreen = Math.max(timeBounds.minTime, Math.min(totalTimeOnScreen, timeBounds.maxTime));
+        }
 
         const mode = getActiveChannelMode();
         let boxA_Y = 0, boxA_H = height, boxB_Y = 0, boxB_H = 0;
         if (mode === '2') { boxA_H = height / 2; boxB_Y = height / 2; boxB_H = height / 2; }
         if (isReset) { drawMainGrid(canvasCtx, 0, boxA_Y, width, boxA_H, '#dc2626', 'Kênh A (Chưa bật)', true); if (mode === '2') drawMainGrid(canvasCtx, 0, boxB_Y, width, boxB_H, '#3b82f6', 'Kênh B (Chưa bật)', true); return; }
 
-        const samplesNeeded = Math.floor(sampleRate * totalTimeOnScreen);
+        const samplesNeeded = Math.max(2, Math.floor(sampleRate * totalTimeOnScreen));
 
         drawMainGrid(canvasCtx, 0, boxA_Y, width, boxA_H, '#dc2626', channelConfig.A.active ? 'Biên độ' : 'Kênh A (Khóa)', true);
-        if (channelConfig.A.active && channelConfig.A.data && channelConfig.A.index > samplesNeeded) {
+        if (channelConfig.A.active && channelConfig.A.data && channelConfig.A.index > 2) {
             let centerIdxA = resolveChannelCenterIdx(channelConfig.A, 'A', samplesNeeded);
             let offsetA = channelConfig.A.index - centerIdxA;
-            drawWaveform(canvasCtx, channelConfig.A.data, channelConfig.A.index, offsetA, samplesNeeded, 0, boxA_Y, width, boxA_H, '#ef4444');
+            drawWaveform(canvasCtx, channelConfig.A.data, channelConfig.A.index, offsetA, samplesNeeded, 0, boxA_Y, width, boxA_H, '#ef4444', oscAmpGainA);
             if (mode === '1') {
                 drawManualAnalysisOverlay(canvasCtx, width, height);
             }
@@ -2757,31 +3005,123 @@ async function checkAppVersion() {
 
         if (mode === '2') {
             drawMainGrid(canvasCtx, 0, boxB_Y, width, boxB_H, '#3b82f6', channelConfig.B.active ? 'Biên độ' : 'Kênh B (Khóa)', true);
-            if (channelConfig.B.active && channelConfig.B.data && channelConfig.B.index > samplesNeeded) {
+            if (channelConfig.B.active && channelConfig.B.data && channelConfig.B.index > 2) {
                 let centerIdxB = resolveChannelCenterIdx(channelConfig.B, 'B', samplesNeeded);
                 let offsetB = channelConfig.B.index - centerIdxB;
-                drawWaveform(canvasCtx, channelConfig.B.data, channelConfig.B.index, offsetB, samplesNeeded, 0, boxB_Y, width, boxB_H, '#3b82f6');
+                drawWaveform(canvasCtx, channelConfig.B.data, channelConfig.B.index, offsetB, samplesNeeded, 0, boxB_Y, width, boxB_H, '#3b82f6', oscAmpGainB);
             }
             drawTwoSourceAnalysisOverlay(canvasCtx, width, height);
         }
     }
 
-    function drawWaveform(ctx, dataArray, currentIndex, offset, samplesNeeded, boxX, boxY, boxW, boxH, color) {
-        ctx.beginPath(); ctx.lineWidth = 2.5; ctx.strokeStyle = color; ctx.lineJoin = 'round';
+    // Bộ đệm tạm tái sử dụng cho làm mượt hiển thị pha không (zero-phase) trên dao động ký
+    let _oscSmoothScratchA = new Float32Array(0);
+    let _oscSmoothScratchB = new Float32Array(0);
+    let _oscSmoothPref = new Float64Array(0);
+
+    // Làm mượt nhẹ đối xứng 2 lượt (Zero-Phase) chỉ phục vụ vẽ đồ thị dao động ký;
+    // không làm lệch pha, không làm thay đổi dữ liệu gốc của FFT và máy đo dB.
+    function computeSmoothedDisplaySlice(dataArray, len, currentIndex, startIdx, samplesNeeded, ampGain = 1.0) {
+        if (!dataArray || len <= 0 || samplesNeeded <= 0) return new Float32Array(0);
+        if (_oscSmoothScratchA.length < samplesNeeded) {
+            _oscSmoothScratchA = new Float32Array(samplesNeeded);
+        }
+        const out = _oscSmoothScratchA.subarray(0, samplesNeeded);
+
+        const resolveSafeIdx = (rawIdx) => {
+            if (currentIndex <= 0) return rawIdx;
+            if (rawIdx < currentIndex) return rawIdx;
+            // Khi phóng to/thu nhỏ làm chỉ số vượt qua điểm ghi hiện tại (t > 0), phản chiếu ngược trong vùng mẫu tín hiệu thực
+            const maxIdx = currentIndex - 1;
+            const mirrorSpan = Math.max(32, Math.min(maxIdx, Math.floor((sampleRate || 48000) * 0.04)));
+            const span = Math.max(1, Math.min(maxIdx, mirrorSpan));
+            const diff = rawIdx - maxIdx;
+            const period = span * 2;
+            const mod = ((diff % period) + period) % period;
+            const bounce = (mod <= span) ? mod : (period - mod);
+            return Math.max(0, maxIdx - bounce);
+        };
+
+        if (samplesNeeded < 16) {
+            for (let i = 0; i < samplesNeeded; i++) {
+                const rawIdx = startIdx + i;
+                const safeIdx = resolveSafeIdx(rawIdx);
+                const idx = ((safeIdx % len) + len) % len;
+                out[i] = dataArray[idx] * ampGain;
+            }
+            return out;
+        }
+
+        const radius = Math.max(2, Math.min(4, Math.round(samplesNeeded / 180)));
+        const winLen = 2 * radius + 1;
+        const pad = radius * 2;
+        const totalLen = samplesNeeded + 2 * pad;
+
+        if (_oscSmoothScratchB.length < totalLen) {
+            _oscSmoothScratchB = new Float32Array(totalLen);
+        }
+        if (_oscSmoothPref.length < totalLen + 1) {
+            _oscSmoothPref = new Float64Array(totalLen + 1);
+        }
+
+        const padded = _oscSmoothScratchB.subarray(0, totalLen);
+        const pref = _oscSmoothPref.subarray(0, totalLen + 1);
+
+        // Nạp đoạn mẫu có phần đệm hai biên từ bộ đệm vòng để triệt tiêu méo biên
+        pref[0] = 0;
+        for (let k = 0; k < totalLen; k++) {
+            const rawIdx = startIdx - pad + k;
+            const safeIdx = resolveSafeIdx(rawIdx);
+            const idx = ((safeIdx % len) + len) % len;
+            const v = dataArray[idx] * ampGain;
+            padded[k] = v;
+            pref[k + 1] = pref[k] + v;
+        }
+
+        // Lượt 1: Trung bình trượt đối xứng
+        for (let k = 0; k < totalLen; k++) {
+            const left = Math.max(0, k - radius);
+            const right = Math.min(totalLen - 1, k + radius);
+            padded[k] = (pref[right + 1] - pref[left]) / (right - left + 1);
+        }
+
+        // Lượt 2: Trung bình trượt đối xứng lần 2 (tạo đáp ứng Gaussian pha không mượt mịn)
+        pref[0] = 0;
+        for (let k = 0; k < totalLen; k++) {
+            pref[k + 1] = pref[k] + padded[k];
+        }
+        for (let i = 0; i < samplesNeeded; i++) {
+            const c = pad + i;
+            const left = Math.max(0, c - radius);
+            const right = Math.min(totalLen - 1, c + radius);
+            out[i] = (pref[right + 1] - pref[left]) / (right - left + 1);
+        }
+
+        return out;
+    }
+
+    function drawWaveform(ctx, dataArray, currentIndex, offset, samplesNeeded, boxX, boxY, boxW, boxH, color, ampGain = 1.0) {
+        if (!dataArray || samplesNeeded <= 0) return;
+        ctx.beginPath(); ctx.lineWidth = 2.5; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         const len = dataArray.length;
         const halfSamples = Math.floor(samplesNeeded / 2);
         const centerIdx = currentIndex - offset;
         const startIdx = centerIdx - halfSamples;
+        const smoothed = computeSmoothedDisplaySlice(dataArray, len, currentIndex, startIdx, samplesNeeded, ampGain);
+        const minValidIdx = Math.max(0, currentIndex - len);
+        const maxValidIdx = currentIndex - 1;
         const step = Math.max(1, Math.floor(samplesNeeded / (boxW * 2)));
+        let started = false;
         for (let i = 0; i < samplesNeeded; i += step) {
-            let idx = ((startIdx + i) % len + len) % len;
-            let val = dataArray[idx];
-            let x = boxX + boxW / 2 + ((i - halfSamples) / samplesNeeded) * boxW;
+            const rawIdx = startIdx + i;
+            if (rawIdx < minValidIdx || rawIdx > maxValidIdx) continue;
+            const val = smoothed[i];
+            const x = boxX + boxW / 2 + ((i - halfSamples) / samplesNeeded) * boxW;
             let y = boxY + boxH / 2 - (val * currentZoomY * boxH / 2);
             y = Math.max(boxY, Math.min(boxY + boxH, y));
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
         }
-        ctx.stroke();
+        if (started) ctx.stroke();
     }
 
     let animFrameId = null;
@@ -2826,7 +3166,6 @@ async function checkAppVersion() {
         const chatWidget = document.getElementById('fox-chat-widget');
         if (chatWidget && chatWidget.classList.contains('open')) { chatWidget.classList.remove('open'); }
 
-        const settingsDropdown = document.getElementById('settingsDropdown');
         if (settingsDropdown && settingsDropdown.classList.contains('open')) { settingsDropdown.classList.remove('open'); }
 
         if (typeof checkAndShowQR === 'function') checkAndShowQR();
@@ -2898,7 +3237,7 @@ async function checkAppVersion() {
         const btn = document.getElementById('btnMeasureSourceL0');
         if (btn) {
             btn.disabled = false;
-            btn.textContent = '🎙️ Đo lấy mốc L₀ (1.5s)';
+            btn.textContent = 'Đo lấy mốc L₀ (1.5s)';
         }
     }
 
@@ -2917,7 +3256,7 @@ async function checkAppVersion() {
 
         if (badge) {
             if (isSourceRefReady()) {
-                badge.textContent = `✅ Đã chốt: r₀ = ${sourceRefState.r0} m | L₀ = ${sourceRefState.L0.toFixed(1)} dB`;
+                badge.textContent = ` Đã chốt: r₀ = ${sourceRefState.r0} m | L₀ = ${sourceRefState.L0.toFixed(1)} dB`;
                 badge.style.background = '#dcfce7';
                 badge.style.color = '#15803d';
                 badge.style.borderColor = '#86efac';
@@ -2931,10 +3270,10 @@ async function checkAppVersion() {
 
         if (msgEl && !sourceRefState.isSampling) {
             if (isSourceRefReady()) {
-                msgEl.innerHTML = `✅ Sẵn sàng tính khoảng cách nguồn âm theo mốc chuẩn <b>r₀ = ${sourceRefState.r0} m</b>, <b>L₀ = ${sourceRefState.L0.toFixed(1)} dB</b>.`;
+                msgEl.innerHTML = ` Sẵn sàng tính khoảng cách nguồn âm theo mốc chuẩn <b>r₀ = ${sourceRefState.r0} m</b>, <b>L₀ = ${sourceRefState.L0.toFixed(1)} dB</b>.`;
                 msgEl.style.color = '#15803d';
             } else {
-                msgEl.innerHTML = '💡 Bắt buộc xác định <b>r₀, L₀</b> trước khi tính khoảng cách nguồn âm (<i>r = r₀ · 10<sup>(L₀ − L)/20</sup></i>).';
+                msgEl.innerHTML = 'Bắt buộc xác định <b>r₀, L₀</b> trước khi tính khoảng cách nguồn âm (<i>r = r₀ · 10<sup>(L₀ − L)/20</sup></i>).';
                 msgEl.style.color = '#475569';
             }
         }
@@ -2993,13 +3332,13 @@ async function checkAppVersion() {
 
         const r0Val = parseFloat(r0El ? r0El.value : '');
         if (!Number.isFinite(r0Val) || r0Val <= 0) {
-            alert('⚠️ Vui lòng nhập khoảng cách mốc r₀ > 0 (mét) trước khi đo lấy mốc L₀!');
+            alert('Vui lòng nhập khoảng cách mốc r₀ > 0 (mét) trước khi đo lấy mốc L₀!');
             if (r0El) r0El.focus();
             return;
         }
 
         if (!channelConfig.A.active) {
-            alert('⚠️ Kênh A đang khóa! Vui lòng bật Micro Kênh A trên thanh công cụ trước khi đo lấy mốc L₀.');
+            alert('Kênh A đang khóa! Vui lòng bật Micro Kênh A trên thanh công cụ trước khi đo lấy mốc L₀.');
             return;
         }
 
@@ -3020,7 +3359,7 @@ async function checkAppVersion() {
             btn.textContent = '⏳ Đang lấy mẫu 1.5s...';
         }
         if (msgEl) {
-            msgEl.innerHTML = `🎙️ Đang thu mẫu âm thanh tại vị trí mốc <b>r₀ = ${r0Val} m</b> trong 1,5 giây...`;
+            msgEl.innerHTML = ` Đang thu mẫu âm thanh tại vị trí mốc <b>r₀ = ${r0Val} m</b> trong 1,5 giây...`;
             msgEl.style.color = '#0284c7';
         }
 
@@ -3048,7 +3387,7 @@ async function checkAppVersion() {
                 updateSourceRefUI();
             } else {
                 if (msgEl) {
-                    msgEl.innerHTML = '❌ Không thu được tín hiệu âm thanh hợp lệ! Hãy kiểm tra Micro Kênh A và thử lại.';
+                    msgEl.innerHTML = 'Không thu được tín hiệu âm thanh hợp lệ! Hãy kiểm tra Micro Kênh A và thử lại.';
                     msgEl.style.color = '#dc2626';
                 }
             }
@@ -3070,6 +3409,201 @@ async function checkAppVersion() {
             document.getElementById('distanceResultBox').style.display === 'block') {
             calculateAvgDistance();
         }
+    }
+
+    function getLatestRawOscPeak(channel) {
+        const cfg = channelConfig[channel];
+        if (!cfg || !cfg.active || !cfg.data || cfg.index < 64) return null;
+        const len = cfg.data.length, idx = cfg.index;
+        const win = Math.min(4096, idx);
+        let maxPeak = 0;
+        for (let i = 0; i < win; i++) {
+            const v = Math.abs(cfg.data[((idx - win + i) % len + len) % len]);
+            if (v > maxPeak) maxPeak = v;
+        }
+        return maxPeak > 1e-5 ? maxPeak : null;
+    }
+
+    function updateOscAmpCalibUI() {
+        const rawA = getLatestRawOscPeak('A');
+        const rawB = getLatestRawOscPeak('B');
+        const elRawA = document.getElementById('oscRawAmpA');
+        const elRawB = document.getElementById('oscRawAmpB');
+        if (elRawA) elRawA.textContent = rawA !== null ? rawA.toFixed(3) : '-- (Chưa có mẫu)';
+        if (elRawB) elRawB.textContent = rawB !== null ? rawB.toFixed(3) : '-- (Chưa có mẫu)';
+
+        const sA = document.getElementById('oscAmpGainSliderA');
+        const iA = document.getElementById('oscAmpGainInputA');
+        const sB = document.getElementById('oscAmpGainSliderB');
+        const iB = document.getElementById('oscAmpGainInputB');
+        if (sA) sA.value = Math.min(10, Math.max(0.1, oscAmpGainA)).toFixed(2);
+        if (iA) iA.value = oscAmpGainA.toFixed(2);
+        if (sB) sB.value = Math.min(10, Math.max(0.1, oscAmpGainB)).toFixed(2);
+        if (iB) iB.value = oscAmpGainB.toFixed(2);
+    }
+
+    function setOscAmpGain(channel, val) {
+        const parsed = parseFloat(val);
+        if (!Number.isFinite(parsed) || parsed <= 0) return;
+        if (typeof oscAutoLiveEnabled !== 'undefined' && oscAutoLiveEnabled) {
+            setOscAutoLiveLoop(false);
+        }
+        const clamped = Math.max(0.05, Math.min(50, parsed));
+        if (channel === 'B') {
+            oscAmpGainB = clamped;
+            localStorage.setItem('fox_osc_amp_gain_b', clamped.toString());
+        } else {
+            oscAmpGainA = clamped;
+            localStorage.setItem('fox_osc_amp_gain_a', clamped.toString());
+        }
+        updateOscAmpCalibUI();
+        if (getDisplayMode() === 'oscilloscope' && typeof drawFrame === 'function') drawFrame();
+    }
+
+    function applyOscAmpFromRef(channel) {
+        const inputEl = document.getElementById(channel === 'B' ? 'oscRefAmpInputB' : 'oscRefAmpInputA');
+        const targetAmp = parseFloat(inputEl ? inputEl.value : '');
+        if (!Number.isFinite(targetAmp) || targetAmp <= 0) {
+            alert('Vui lòng nhập giá trị biên độ chuẩn hợp lệ (> 0).');
+            return;
+        }
+        const rawPeak = getLatestRawOscPeak(channel);
+        if (rawPeak === null) {
+            alert(`Chưa có dữ liệu sóng trên Kênh ${channel}. Hãy bật Micro và bấm "Đo / Dừng"trước khi hiệu chỉnh.`);
+            return;
+        }
+        setOscAmpGain(channel, targetAmp / rawPeak);
+    }
+
+    let oscAutoLiveEnabled = (localStorage.getItem('fox_osc_auto_calib_live') === '1');
+    let oscAutoLiveTimer = null;
+
+    function getOscAutoTargetAmp() {
+        const el = document.getElementById('oscAutoTargetAmpInput');
+        const v = parseFloat(el ? el.value : localStorage.getItem('fox_osc_auto_target_amp') || '0.8');
+        if (!Number.isFinite(v) || v <= 0.01) return 0.8;
+        return Math.min(5.0, Math.max(0.05, v));
+    }
+
+    function updateOscAutoCalibStatusUI() {
+        const statusEl = document.getElementById('oscAutoCalibStatus');
+        const toggleBtn = document.getElementById('btnToggleOscAutoLive');
+        const btnOscCalib = document.getElementById('btnOscCalib');
+        if (statusEl) {
+            statusEl.textContent = oscAutoLiveEnabled ? 'Chế độ tự động: Đang bật' : 'Chế độ tự động: Tắt';
+        }
+        if (toggleBtn) {
+            toggleBtn.textContent = oscAutoLiveEnabled ? 'Tắt tự động liên tục' : 'Bật tự động liên tục';
+        }
+        if (btnOscCalib) {
+            btnOscCalib.textContent = oscAutoLiveEnabled ? 'Hiệu chỉnh biên độ (Tự động)' : 'Hiệu chỉnh biên độ';
+        }
+    }
+
+    function computeAutoGainForChannel(channel, targetAmp) {
+        const rawPeak = getLatestRawOscPeak(channel);
+        if (rawPeak === null || rawPeak <= 1e-5) return null;
+        const ratio = targetAmp / rawPeak;
+        return Math.max(0.05, Math.min(20.0, Number(ratio.toFixed(2))));
+    }
+
+    function applyAutoCalibrationStep(silent = false) {
+        const targetAmp = getOscAutoTargetAmp();
+        localStorage.setItem('fox_osc_auto_target_amp', targetAmp.toString());
+        let appliedAny = false;
+
+        const gainA = computeAutoGainForChannel('A', targetAmp);
+        if (gainA !== null) {
+            oscAmpGainA = gainA;
+            localStorage.setItem('fox_osc_amp_gain_a', gainA.toString());
+            appliedAny = true;
+        }
+
+        if (getActiveChannelMode() === '2') {
+            const gainB = computeAutoGainForChannel('B', targetAmp);
+            if (gainB !== null) {
+                oscAmpGainB = gainB;
+                localStorage.setItem('fox_osc_amp_gain_b', gainB.toString());
+                appliedAny = true;
+            }
+        }
+
+        updateOscAmpCalibUI();
+        updateOscAutoCalibStatusUI();
+        if (getDisplayMode() === 'oscilloscope' && typeof drawFrame === 'function') drawFrame();
+
+        if (!silent) {
+            if (appliedAny) {
+                alert('Đã hiệu chỉnh tự động biên độ về mức đích ' + targetAmp.toFixed(2) + '.');
+            } else {
+                alert('Chưa có mẫu sóng tín hiệu trên kênh đang đo để hiệu chỉnh tự động.');
+            }
+        }
+        return appliedAny;
+    }
+
+    function runAutoOscCalibrationNow() {
+        applyAutoCalibrationStep(false);
+    }
+
+    function setOscAutoLiveLoop(enable) {
+        oscAutoLiveEnabled = Boolean(enable);
+        localStorage.setItem('fox_osc_auto_calib_live', oscAutoLiveEnabled ? '1' : '0');
+        if (oscAutoLiveTimer) {
+            clearInterval(oscAutoLiveTimer);
+            oscAutoLiveTimer = null;
+        }
+        if (oscAutoLiveEnabled) {
+            applyAutoCalibrationStep(true);
+            oscAutoLiveTimer = setInterval(() => {
+                if (getDisplayMode() !== 'oscilloscope' || isPaused) return;
+                const hasSampleA = getLatestRawOscPeak('A') !== null;
+                const hasSampleB = (getActiveChannelMode() === '2' && getLatestRawOscPeak('B') !== null);
+                if (hasSampleA || hasSampleB) {
+                    applyAutoCalibrationStep(true);
+                }
+            }, 500);
+        }
+        updateOscAutoCalibStatusUI();
+    }
+
+    if (oscAutoLiveEnabled) {
+        setTimeout(() => setOscAutoLiveLoop(true), 200);
+    }
+
+    function toggleOscAutoLiveCalib() {
+        setOscAutoLiveLoop(!oscAutoLiveEnabled);
+    }
+
+    function openOscCalibModal() {
+        const overlay = document.getElementById('oscCalibModalOverlay');
+        if (overlay) overlay.style.display = 'flex';
+        const oscBBox = document.getElementById('calibOscChannelBBox');
+        if (oscBBox) {
+            oscBBox.style.display = (getActiveChannelMode() === '2') ? 'block' : 'none';
+        }
+        const targetEl = document.getElementById('oscAutoTargetAmpInput');
+        if (targetEl) {
+            const savedTarget = parseFloat(localStorage.getItem('fox_osc_auto_target_amp') || '0.8');
+            if (Number.isFinite(savedTarget) && savedTarget > 0) targetEl.value = savedTarget.toFixed(2);
+        }
+        updateOscAmpCalibUI();
+        updateOscAutoCalibStatusUI();
+    }
+
+    function closeOscCalibModal() {
+        const overlay = document.getElementById('oscCalibModalOverlay');
+        if (overlay) overlay.style.display = 'none';
+    }
+
+    function resetOscAmpCalibration() {
+        setOscAutoLiveLoop(false);
+        oscAmpGainA = 1.0;
+        oscAmpGainB = 1.0;
+        localStorage.setItem('fox_osc_amp_gain_a', '1.0');
+        localStorage.setItem('fox_osc_amp_gain_b', '1.0');
+        updateOscAmpCalibUI();
+        if (getDisplayMode() === 'oscilloscope' && typeof drawFrame === 'function') drawFrame();
     }
 
     function openCalibModal(focusSourceRef = false) {
@@ -3142,24 +3676,24 @@ async function checkAppVersion() {
         const lastA = getLatestRawDb('A');
         const lastB = getLatestRawDb('B');
 
-        if (rawAEl) rawAEl.innerText = (lastA !== null) ? (lastA.toFixed(1) + " dB") : "-- dB (Chưa có mẫu)";
-        if (rawBEl) rawBEl.innerText = (lastB !== null) ? (lastB.toFixed(1) + " dB") : "-- dB (Chưa có mẫu)";
+        if (rawAEl) rawAEl.innerText = (lastA !== null) ? (lastA.toFixed(1) + "dB") : "-- dB (Chưa có mẫu)";
+        if (rawBEl) rawBEl.innerText = (lastB !== null) ? (lastB.toFixed(1) + "dB") : "-- dB (Chưa có mẫu)";
 
-        if (offAEl) offAEl.innerText = (micCalibOffsetA >= 0 ? "+" : "") + micCalibOffsetA.toFixed(1) + " dB";
-        if (offBEl) offBEl.innerText = (micCalibOffsetB >= 0 ? "+" : "") + micCalibOffsetB.toFixed(1) + " dB";
+        if (offAEl) offAEl.innerText = (micCalibOffsetA >= 0 ? "+" : "") + micCalibOffsetA.toFixed(1) + "dB";
+        if (offBEl) offBEl.innerText = (micCalibOffsetB >= 0 ? "+" : "") + micCalibOffsetB.toFixed(1) + "dB";
     }
 
     function applyCalibFromRef(channel) {
         let inputId = (channel === 'B') ? 'calibRefInputB' : 'calibRefInputA';
         let refVal = parseFloat(document.getElementById(inputId).value);
         if (isNaN(refVal) || refVal <= 0) {
-            alert("⚠️ Vui lòng nhập Mức cường độ âm chuẩn hợp lệ (dB)!");
+            alert("Vui lòng nhập Mức cường độ âm chuẩn hợp lệ (dB)!");
             return;
         }
 
         let rawVal = getLatestRawDb(channel);
         if (rawVal === null) {
-            alert(`⚠️ Chưa có dữ liệu âm thanh đo được trên Kênh ${channel}! Vui lòng bật Micro và bấm "Đo / Dừng" lấy mẫu trước khi hiệu chuẩn.`);
+            alert(` Chưa có dữ liệu âm thanh đo được trên Kênh ${channel}! Vui lòng bật Micro và bấm "Đo / Dừng"lấy mẫu trước khi hiệu chuẩn.`);
             return;
         }
 
@@ -3175,7 +3709,7 @@ async function checkAppVersion() {
         syncDbHistoryWithOffsets();
         updateCalibDisplay();
         if (getDisplayMode() === 'dbMeter' && typeof drawFrame === 'function') drawFrame();
-        alert(`✅ Đã hiệu chuẩn Kênh ${channel}! Offset mới ΔL = ${offset >= 0 ? '+' : ''}${offset.toFixed(1)} dB`);
+        alert(` Đã hiệu chuẩn Kênh ${channel}! Offset mới ΔL = ${offset >= 0 ? '+' : ''}${offset.toFixed(1)} dB`);
     }
 
     function resetCalibOffsets() {
@@ -3189,10 +3723,11 @@ async function checkAppVersion() {
         syncDbHistoryWithOffsets();
         updateCalibDisplay();
         if (getDisplayMode() === 'dbMeter' && typeof drawFrame === 'function') drawFrame();
-        alert("🔄 Đã đặt lại Offset Micro về 0 dB và xóa mốc chuẩn (r₀, L₀)!");
+        alert("Đã đặt lại Offset Micro về 0 dB và xóa mốc chuẩn (r₀, L₀)!");
     }
 
     function openMcdModal() {
+        if (typeof updateReportSyncButtonsVisibility === 'function') updateReportSyncButtonsVisibility();
         const overlay = document.getElementById('mcdModalOverlay');
         overlay.style.display = 'flex';
         document.getElementById('distanceResultBox').style.display = 'none';
@@ -3240,7 +3775,7 @@ async function checkAppVersion() {
             let htmlContent = `
                 <div style="padding: 14px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px;">
                     <h3 style="margin-top: 0; color: #1e293b; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; font-size: 15px; text-transform: uppercase;">
-                        📊 BẢNG THỐNG KÊ MỨC CƯỜNG ĐỘ ÂM (MCĐ)
+                         BẢNG THỐNG KÊ MỨC CƯỜNG ĐỘ ÂM (MCĐ)
                     </h3>
                     <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13.5px;">
                         <thead>
@@ -3257,7 +3792,7 @@ async function checkAppVersion() {
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; font-size: 14px;">${calAvgA.toFixed(1)} dB</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; color: #64748b;">${calMaxA.toFixed(1)} dB</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; color: ${calAvgA > SAFETY_THRESHOLD_DB ? '#dc2626' : '#059669'}; font-weight: bold;">
-                                    ${calAvgA > SAFETY_THRESHOLD_DB ? '⚠️ CẢNH BÁO Ô NHIỄM TIẾNG ỒN' : '✅ Đạt chuẩn môi trường'}
+                                    ${calAvgA > SAFETY_THRESHOLD_DB ? 'CẢNH BÁO Ô NHIỄM TIẾNG ỒN' : 'Đạt chuẩn môi trường'}
                                 </td>
                             </tr>
                             <tr>
@@ -3265,12 +3800,12 @@ async function checkAppVersion() {
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; font-size: 14px;">${calAvgB.toFixed(1)} dB</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; color: #64748b;">${calMaxB.toFixed(1)} dB</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; color: ${calAvgB > SAFETY_THRESHOLD_DB ? '#dc2626' : '#059669'}; font-weight: bold;">
-                                    ${calAvgB > SAFETY_THRESHOLD_DB ? '⚠️ CẢNH BÁO Ô NHIỄM TIẾNG ỒN' : '✅ Đạt chuẩn môi trường'}
+                                    ${calAvgB > SAFETY_THRESHOLD_DB ? 'CẢNH BÁO Ô NHIỄM TIẾNG ỒN' : 'Đạt chuẩn môi trường'}
                                 </td>
                             </tr>
                             <tr style="background: #faf5ff;">
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold;">Chênh lệch (ΔL = L<sub>A</sub> - L<sub>B</sub>)</td>
-                                <td colspan="2" style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; color: #8b5cf6; font-size: 14px;">${(calAvgA - calAvgB).toFixed(1)} dB</td>
+                                <td colspan="2"style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; color: #8b5cf6; font-size: 14px;">${(calAvgA - calAvgB).toFixed(1)} dB</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; color: #6b21a8; font-weight: 600;">Dùng tính tỷ số khoảng cách r<sub>B</sub>/r<sub>A</sub></td>
                             </tr>
                         </tbody>
@@ -3287,7 +3822,7 @@ async function checkAppVersion() {
             let htmlContent = `
                 <div style="padding: 14px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px;">
                     <h3 style="margin-top: 0; color: #1e293b; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; font-size: 15px; text-transform: uppercase;">
-                        📊 BẢNG THỐNG KÊ MỨC CƯỜNG ĐỘ ÂM (MCĐ)
+                         BẢNG THỐNG KÊ MỨC CƯỜNG ĐỘ ÂM (MCĐ)
                     </h3>
                     <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13.5px;">
                         <thead>
@@ -3302,19 +3837,19 @@ async function checkAppVersion() {
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1;">Mức cường độ âm Lớn nhất (L<sub>max</sub>)</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; color: ${calMaxDb > SAFETY_THRESHOLD_DB ? '#dc2626' : '#0f172a'}; font-size: 14px;">${calMaxDb.toFixed(1)} dB</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; color: ${calMaxDb > SAFETY_THRESHOLD_DB ? '#dc2626' : '#059669'}; font-weight: bold;">
-                                    ${calMaxDb > SAFETY_THRESHOLD_DB ? `⚠️ VƯỢT NGƯỠNG AN TOÀN (>${SAFETY_THRESHOLD_DB} dB)` : '✅ An toàn thính giác'}
+                                    ${calMaxDb > SAFETY_THRESHOLD_DB ? ` VƯỢT NGƯỠNG AN TOÀN (>${SAFETY_THRESHOLD_DB} dB)` : 'An toàn thính giác'}
                                 </td>
                             </tr>
                             <tr>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1;">Mức cường độ âm Nhỏ nhất (L<sub>min</sub>)</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; font-size: 14px;">${calMinDb.toFixed(1)} dB</td>
-                                <td style="padding: 8px 10px; border: 1px solid #cbd5e1; color: #059669; font-weight: bold;">✅ Bình thường</td>
+                                <td style="padding: 8px 10px; border: 1px solid #cbd5e1; color: #059669; font-weight: bold;"> Bình thường</td>
                             </tr>
                             <tr>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1;">Mức cường độ âm Trung bình (L<sub>tb</sub>)</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: bold; color: ${calAvgDb > SAFETY_THRESHOLD_DB ? '#dc2626' : '#0f172a'}; font-size: 14px;">${calAvgDb.toFixed(1)} dB</td>
                                 <td style="padding: 8px 10px; border: 1px solid #cbd5e1; color: ${calAvgDb > SAFETY_THRESHOLD_DB ? '#dc2626' : '#059669'}; font-weight: bold;">
-                                    ${calAvgDb > SAFETY_THRESHOLD_DB ? '⚠️ CẢNH BÁO Ô NHIỄM TIẾNG ỒN' : '✅ Đạt chuẩn môi trường'}
+                                    ${calAvgDb > SAFETY_THRESHOLD_DB ? 'CẢNH BÁO Ô NHIỄM TIẾNG ỒN' : 'Đạt chuẩn môi trường'}
                                 </td>
                             </tr>
                         </tbody>
@@ -3345,11 +3880,11 @@ async function checkAppVersion() {
             box.innerHTML = `
                 <div style="background:#fffbeb; border:1.5px solid #f59e0b; border-radius:8px; padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
                     <div style="color:#92400e; font-size:13px; line-height:1.5;">
-                        <b>⚠️ Chưa xác định mốc chuẩn nguồn âm (r₀, L₀)!</b><br>
-                        Vui lòng mở mục <b>🎯 Hiệu chuẩn</b> để đo hoặc nhập cặp thông số tham chiếu <b>(r₀, L₀)</b> tại chỗ trước khi tính khoảng cách.
+                        <b> Chưa xác định mốc chuẩn nguồn âm (r₀, L₀)!</b><br>
+                        Vui lòng mở mục <b> Hiệu chuẩn</b> để đo hoặc nhập cặp thông số tham chiếu <b>(r₀, L₀)</b> tại chỗ trước khi tính khoảng cách.
                     </div>
-                    <button type="button" class="btn-orange" onclick="openCalibModal(true)" style="padding:7px 12px; font-size:12.5px;">
-                        🎯 Mở Hiệu chuẩn &amp; Xác định r₀, L₀
+                    <button type="button"class="btn-orange"onclick="openCalibModal(true)"style="padding:7px 12px; font-size:12.5px;">
+                         Mở Hiệu chuẩn &amp; Xác định r₀, L₀
                     </button>
                 </div>
             `;
@@ -3361,7 +3896,7 @@ async function checkAppVersion() {
 
         if (mode === '2') {
             if (dbHistoryA.length === 0 || dbHistoryB.length === 0) {
-                box.innerHTML = `<div style="color:#dc2626; font-weight:bold; padding:8px;">⚠️ Chưa đủ dữ liệu đo ở cả 2 kênh A và B! Vui lòng bấm "Đo / Dừng" để lấy mẫu trước.</div>`;
+                box.innerHTML = `<div style="color:#dc2626; font-weight:bold; padding:8px;"> Chưa đủ dữ liệu đo ở cả 2 kênh A và B! Vui lòng bấm "Đo / Dừng"để lấy mẫu trước.</div>`;
                 return;
             }
 
@@ -3376,9 +3911,9 @@ async function checkAppVersion() {
             box.innerHTML = `
                 <div class="dist-header-bar">
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span style="font-size:16px;">📐</span>
-                        <span style="font-weight:700; color:#0f172a; font-size:14px; text-transform:uppercase;">KẾT QUẢ TÍNH KHOẢNG CÁCH NGUỒN ÂM ($r_A, r_B$)</span>
-                        <button type="button" class="btn-slate" onclick="openCalibModal(true)" style="padding:2px 8px; font-size:11px;">✏️ Đổi mốc (r₀=${r0}m; L₀=${L0.toFixed(1)}dB)</button>
+                        <span style="font-size:16px;"></span>
+                        <span style="font-weight:700; color:#0f172a; font-size:14px; text-transform:uppercase;">KẾT QUẢ TÍNH KHOẢNG CÁCH NGUỒN ÂM</span>
+                        <button type="button"class="btn-slate"onclick="openCalibModal(true)"style="padding:2px 8px; font-size:11px;"> Đổi mốc (r₀=${r0}m; L₀=${L0.toFixed(1)}dB)</button>
                     </div>
                     <div class="dist-formula-badge">
                         <span>Công thức:</span>
@@ -3389,32 +3924,32 @@ async function checkAppVersion() {
                 <div class="dist-card-container">
                     <div class="dist-card dist-card-border-a">
                         <div class="dist-card-title">KHOẢNG CÁCH KÊNH A:</div>
-                        <div class="dist-card-value" style="color:#ef4444;">${rA.toFixed(2)} <span style="font-size:14px; font-weight:bold;">m</span></div>
+                        <div class="dist-card-value"style="color:#ef4444;">${rA.toFixed(2)} <span style="font-size:14px; font-weight:bold;">m</span></div>
                         <div class="dist-card-sub">$L_{A,tb} = ${avgDbA.toFixed(1)}\\text{ dB}$ (Mốc $r_0=${r0}\\text{ m}, L_0=${L0.toFixed(1)}\\text{ dB}$)</div>
                     </div>
 
                     <div class="dist-card dist-card-border-b">
                         <div class="dist-card-title">KHOẢNG CÁCH KÊNH B:</div>
-                        <div class="dist-card-value" style="color:#3b82f6;">${rB.toFixed(2)} <span style="font-size:14px; font-weight:bold;">m</span></div>
+                        <div class="dist-card-value"style="color:#3b82f6;">${rB.toFixed(2)} <span style="font-size:14px; font-weight:bold;">m</span></div>
                         <div class="dist-card-sub">$L_{B,tb} = ${avgDbB.toFixed(1)}\\text{ dB}$ (Mốc $r_0=${r0}\\text{ m}, L_0=${L0.toFixed(1)}\\text{ dB}$)</div>
                     </div>
 
                     <div class="dist-card dist-card-border-diff">
                         <div class="dist-card-title">KHOẢNG CÁCH GIỮA HAI KÊNH</div>
-                        <div class="dist-card-value" style="color:#10b981;">${deltaR.toFixed(2)} <span style="font-size:14px; font-weight:bold;">m</span></div>
+                        <div class="dist-card-value"style="color:#10b981;">${deltaR.toFixed(2)} <span style="font-size:14px; font-weight:bold;">m</span></div>
                         <div class="dist-card-sub">$\\Delta r = |r_A - r_B|$</div>
                     </div>
 
                     <div class="dist-card dist-card-border-ratio">
                         <div class="dist-card-title">TỶ SỐ KHOẢNG CÁCH HAI KÊNH</div>
-                        <div class="dist-card-value" style="color:#8b5cf6;">${ratio.toFixed(3)} <span style="font-size:14px; font-weight:bold;">lần</span></div>
+                        <div class="dist-card-value"style="color:#8b5cf6;">${ratio.toFixed(3)} <span style="font-size:14px; font-weight:bold;">lần</span></div>
                         <div class="dist-card-sub">$10^{\\frac{L_A - L_B}{20}}$</div>
                     </div>
                 </div>
             `;
         } else {
             if (dbHistoryA.length === 0) {
-                box.innerHTML = `<div style="color:#dc2626; font-weight:bold; padding:8px;">⚠️ Chưa có dữ liệu đo cường độ âm! Vui lòng thực hiện đo trước.</div>`;
+                box.innerHTML = `<div style="color:#dc2626; font-weight:bold; padding:8px;"> Chưa có dữ liệu đo cường độ âm! Vui lòng thực hiện đo trước.</div>`;
                 return;
             }
             let avgDb = dbHistoryA.reduce((sum, item) => sum + item.db, 0) / dbHistoryA.length;
@@ -3423,9 +3958,9 @@ async function checkAppVersion() {
             box.innerHTML = `
                 <div class="dist-header-bar">
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span style="font-size:16px;">📐</span>
+                        <span style="font-size:16px;"></span>
                         <span style="font-weight:700; color:#0f172a; font-size:14px; text-transform:uppercase;">KẾT QUẢ TÍNH KHOẢNG CÁCH NGUỒN ÂM TỚI MICRO</span>
-                        <button type="button" class="btn-slate" onclick="openCalibModal(true)" style="padding:2px 8px; font-size:11px;">✏️ Đổi mốc (r₀=${r0}m; L₀=${L0.toFixed(1)}dB)</button>
+                        <button type="button"class="btn-slate"onclick="openCalibModal(true)"style="padding:2px 8px; font-size:11px;"> Đổi mốc (r₀=${r0}m; L₀=${L0.toFixed(1)}dB)</button>
                     </div>
                     <div class="dist-formula-badge">
                         <span>Công thức:</span>
@@ -3436,7 +3971,7 @@ async function checkAppVersion() {
                 <div class="dist-card-container">
                     <div class="dist-card dist-card-border-a">
                         <div class="dist-card-title">KHOẢNG CÁCH ĐO ĐƯỢC</div>
-                        <div class="dist-card-value" style="color:#ef4444;">${dist.toFixed(2)} <span style="font-size:14px; font-weight:bold;">m</span></div>
+                        <div class="dist-card-value"style="color:#ef4444;">${dist.toFixed(2)} <span style="font-size:14px; font-weight:bold;">m</span></div>
                         <div class="dist-card-sub">Theo mốc chuẩn tại chỗ: $L_0 = ${L0.toFixed(1)}\\text{ dB}$ tại $r_0 = ${r0}\\text{ m}$ ($L_{tb} = ${avgDb.toFixed(1)}\\text{ dB}$)</div>
                     </div>
                 </div>
@@ -3477,7 +4012,7 @@ async function checkAppVersion() {
         if (panel) panel.style.display = 'flex';
         if (toggleBtn) {
             toggleBtn.style.display = 'inline-block';
-            toggleBtn.textContent = '📊 Ẩn bảng tần số';
+            toggleBtn.textContent = 'Ẩn bảng tần số';
             toggleBtn.className = 'btn-orange';
         }
         requestAnimationFrame(() => processAndDrawFFT(1));
@@ -3492,7 +4027,7 @@ async function checkAppVersion() {
                 toggleBtn.style.display = 'none';
             } else {
                 toggleBtn.style.display = 'inline-block';
-                toggleBtn.textContent = '📊 Bảng tần số & họa âm';
+                toggleBtn.textContent = 'Bảng tần số & họa âm';
                 toggleBtn.className = 'btn-blue';
             }
         }
@@ -3523,7 +4058,7 @@ async function checkAppVersion() {
         if (!tbody) return;
 
         if (!analysis || analysis.isEmptySignal || !analysis.presentPeaks || analysis.presentPeaks.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:18px 10px; color:#64748b; font-style:italic;">Chưa ghi nhận đỉnh tần số nổi bật nào trên phổ Kênh A.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="4"style="text-align:center; padding:18px 10px; color:#64748b; font-style:italic;">Chưa ghi nhận đỉnh tần số nổi bật nào trên phổ Kênh A.</td></tr>`;
             return;
         }
 
@@ -3601,7 +4136,7 @@ async function checkAppVersion() {
             const isSelected = (fftSelectedPeakFreq !== null && Math.abs(fftSelectedPeakFreq - item.freq) < 0.2);
 
             rowsHtml += `
-                <tr class="${isSelected ? 'fft-ht-row-active' : ''}" onclick="selectFftTableRow(${item.freq.toFixed(1)})" title="Nhấn để đánh dấu tần số ${item.freq.toFixed(1)} Hz trên đồ thị">
+                <tr class="${isSelected ? 'fft-ht-row-active' : ''}"onclick="selectFftTableRow(${item.freq.toFixed(1)})"title="Nhấn để đánh dấu tần số ${item.freq.toFixed(1)} Hz trên đồ thị">
                     <td class="fft-ht-stt">${idx + 1}</td>
                     <td class="fft-ht-freq">${item.freq.toFixed(1)} Hz</td>
                     <td>
@@ -3611,7 +4146,7 @@ async function checkAppVersion() {
                                 <span class="fft-ht-amp-pct">(${pctVal}%)</span>
                             </div>
                             <div class="fft-ht-bar-track">
-                                <div class="fft-ht-bar-fill" style="width:${barWidth}%; background:${barColor};"></div>
+                                <div class="fft-ht-bar-fill"style="width:${barWidth}%; background:${barColor};"></div>
                             </div>
                         </div>
                     </td>
@@ -3898,7 +4433,7 @@ async function checkAppVersion() {
         }
         fCtx.font = 'bold 11px "Inter", sans-serif';
         fCtx.textAlign = 'right';
-        fCtx.fillText("Tần số (Hz) ➔", plotRight, ch - 10);
+        fCtx.fillText("Tần số (Hz) ", plotRight, ch - 10);
 
         // Nhãn trục biên độ (A)
         fCtx.textAlign = 'right';
@@ -3977,7 +4512,7 @@ async function checkAppVersion() {
             fCtx.lineTo(xScan, plotBottom);
             fCtx.stroke();
 
-            const badgeText = `🔍 Quét: ${Math.round(currentScanFreq)} Hz`;
+            const badgeText = ` Quét: ${Math.round(currentScanFreq)} Hz`;
             fCtx.font = 'bold 11px "JetBrains Mono", monospace';
             const bw = fCtx.measureText(badgeText).width + 12;
             const bx = Math.min(plotRight - bw - 4, Math.max(plotLeft + 4, xScan - bw / 2));
@@ -4061,7 +4596,7 @@ async function checkAppVersion() {
             // Huy hiệu trạng thái quét góc trên bên phải
             if (!fftSweepActive) {
                 const maxOrder = revealedHarmonics[revealedHarmonics.length - 1].order;
-                const statusBadge = `✅ Họa âm f₀ = ${analysis.f0} Hz (1f₀ → ${maxOrder}f₀)`;
+                const statusBadge = ` Họa âm f₀ = ${analysis.f0} Hz (1f₀ → ${maxOrder}f₀)`;
                 fCtx.font = 'bold 11px "Inter", sans-serif';
                 const sw = fCtx.measureText(statusBadge).width + 14;
                 const sx = plotRight - sw - 6;
@@ -4087,7 +4622,7 @@ async function checkAppVersion() {
             fCtx.stroke();
             fCtx.setLineDash([]);
 
-            const selText = `📍 ${fftSelectedPeakFreq.toFixed(1)} Hz`;
+            const selText = ` ${fftSelectedPeakFreq.toFixed(1)} Hz`;
             fCtx.font = 'bold 11px "JetBrains Mono", monospace';
             const bw = fCtx.measureText(selText).width + 12;
             const bx = Math.min(plotRight - bw - 4, Math.max(plotLeft + 4, sx - bw / 2));
@@ -4105,18 +4640,25 @@ async function checkAppVersion() {
 
     function setTsMode(mode) {
         tsViewMode = mode;
-        document.getElementById('btnModeOverlay').classList.toggle('active-mode', mode === 'overlay');
-        document.getElementById('btnModeSum').classList.toggle('active-mode', mode === 'sum');
+        const btnOverlay = document.getElementById('btnModeOverlay');
+        const btnSum = document.getElementById('btnModeSum');
+        if (btnOverlay) btnOverlay.classList.toggle('active-mode', mode === 'overlay');
+        if (btnSum) btnSum.classList.toggle('active-mode', mode === 'sum');
+        isContinuousMode = (modeSelect && modeSelect.value === 'continuous');
+        syncTwoSourceControlsVisibility(isContinuousMode);
         if (isTsPaused) calculatePhaseAndDrawLive();
     }
 
     function showTsResultModal() {
+        if (isContinuousMode || (modeSelect && modeSelect.value === 'continuous')) return;
         const el = document.getElementById('hudResults');
+        if (!el) return;
         showTsResults = !showTsResults;
         el.style.display = showTsResults ? 'block' : 'none';
     }
 
     function showTsEquationModal() {
+        if (isContinuousMode || (modeSelect && modeSelect.value === 'continuous')) return;
         const el = document.getElementById('hudEquations');
         if (el) {
             showTsEquations = !showTsEquations;
@@ -4139,13 +4681,29 @@ async function checkAppVersion() {
         document.getElementById('hudPhaseRad').innerText = phaseRad.toFixed(2);
         document.getElementById('hudPhaseDeg').innerText = Math.round(phaseRad * 180 / Math.PI);
 
+        const phaseStatusEl = document.getElementById('hudPhaseStatus');
+        if (phaseStatusEl) {
+            let diffF = Math.abs(freqA - freqB);
+            if (freqA > 10 && freqB > 10 && diffF > 3.0) {
+                phaseStatusEl.innerText = `Khác tần số (Sóng phách f_phách = ${diffF.toFixed(1)} Hz)`;
+            } else if (freqA > 0 || freqB > 0) {
+                const absPhi = Math.abs(phaseRad);
+                if (absPhi <= 0.15) phaseStatusEl.innerText = "Cùng pha (Δφ ≈ 0)";
+                else if (Math.abs(absPhi - Math.PI) <= 0.15) phaseStatusEl.innerText = "Ngược pha (Δφ ≈ ±π)";
+                else if (Math.abs(absPhi - Math.PI / 2) <= 0.15) phaseStatusEl.innerText = "Vuông pha (Δφ ≈ ±π/2)";
+                else phaseStatusEl.innerText = phaseRad > 0 ? "Nguồn B sớm pha hơn A" : "Nguồn B trễ pha hơn A";
+            } else {
+                phaseStatusEl.innerText = "Chưa xác định";
+            }
+        }
+
         const sumLine = document.getElementById('eqSumLine');
         if (sumLine) {
             let diff = Math.abs(freqA - freqB);
             if (freqA > 10 && freqB > 10 && diff > 3.0) {
                 let f_beat = diff.toFixed(1);
                 let f_carrier = ((freqA + freqB) / 2).toFixed(1);
-                sumLine.innerHTML = `Tổng hợp (Sóng Phách): <span class="math-symbol" style="color:#a78bfa;">u = 2A·cos(2π·${(diff/2).toFixed(1)}·t)·cos(2π·${f_carrier}·t) &rarr; f<sub>phách</sub> = ${f_beat} Hz</span>`;
+                sumLine.innerHTML = `Đồ thị tổng hợp (Sóng Phách): <span class="math-symbol" style="color:#a78bfa;">u = 2A·cos(2π·${(diff/2).toFixed(1)}·t)·cos(2π·${f_carrier}·t) &rarr; f<sub>phách</sub> = ${f_beat} Hz</span>`;
             } else {
                 let a1 = parseFloat(ampA) || 0;
                 let a2 = parseFloat(ampB) || 0;
@@ -4153,8 +4711,8 @@ async function checkAppVersion() {
                 let sum_amp = Math.sqrt(Math.max(0, sum_amp_sq)).toFixed(2);
                 let phi_sum = Math.atan2(a2 * Math.sin(phaseRad), a1 + a2 * Math.cos(phaseRad));
                 let phi_sum_str = phi_sum >= 0 ? `+ ${phi_sum.toFixed(2)}` : `- ${Math.abs(phi_sum).toFixed(2)}`;
-                let f_val = freqA > 0 ? freqA.toFixed(1) : (freqB > 0 ? freqB.toFixed(1) : "0.0");
-                sumLine.innerHTML = `Tổng hợp: <span class="math-symbol">u = ${sum_amp}·cos(2π·${f_val}·t ${phi_sum_str})</span>`;
+                let f_val = (freqA > 0 && freqB > 0) ? ((freqA + freqB) / 2).toFixed(1) : (freqA > 0 ? freqA.toFixed(1) : (freqB > 0 ? freqB.toFixed(1) : "0.0"));
+                sumLine.innerHTML = `Đồ thị tổng hợp: <span class="math-symbol">u = ${sum_amp}·cos(2π·${f_val}·t ${phi_sum_str})</span>`;
             }
         }
     }
@@ -4166,7 +4724,7 @@ async function checkAppVersion() {
         if (idxA > 2048) {
             let recA = new Float32Array(2048);
             for (let i = 0; i < 2048; i++) {
-                let v = dataA[((idxA - 2048 + i) % len + len) % len];
+                let v = dataA[((idxA - 2048 + i) % len + len) % len] * oscAmpGainA;
                 recA[i] = v; sqA += v * v;
             }
             let fA = autoCorrelate(recA, sampleRate);
@@ -4178,7 +4736,7 @@ async function checkAppVersion() {
         if (idxB > 2048) {
             let recB = new Float32Array(2048);
             for (let i = 0; i < 2048; i++) {
-                let v = dataB[((idxB - 2048 + i) % len + len) % len];
+                let v = dataB[((idxB - 2048 + i) % len + len) % len] * oscAmpGainB;
                 recB[i] = v; sqB += v * v;
             }
             let fB = autoCorrelate(recB, sampleRate);
@@ -4201,6 +4759,72 @@ async function checkAppVersion() {
         updateEquationsHUD(currentCalcFreqA, currentCalcFreqB, calculatedPhase, currentAmpA, currentAmpB);
     }
 
+    function syncTwoSourceControlsVisibility(continuousMode) {
+        if (typeof updateReportSyncButtonsVisibility === 'function') updateReportSyncButtonsVisibility();
+        const btn = document.getElementById('tsPlayBtn');
+        const resBtn = document.getElementById('tsResultBtn');
+        const eqBtn = document.getElementById('tsEquationBtn');
+        const hudRes = document.getElementById('hudResults');
+        const hudEq = document.getElementById('hudEquations');
+        const warnEl = document.getElementById('tsWarningText');
+        const modeToggleGroup = document.getElementById('tsModeToggleGroup');
+        const btnOverlay = document.getElementById('btnModeOverlay');
+        const btnSum = document.getElementById('btnModeSum');
+
+        if (btnOverlay) btnOverlay.classList.toggle('active-mode', tsViewMode !== 'sum');
+        if (btnSum) btnSum.classList.toggle('active-mode', tsViewMode === 'sum');
+
+        const headerTitleEl = document.querySelector('#twoSourceModal .modal-header span');
+        if (headerTitleEl) {
+            if (!continuousMode) {
+                headerTitleEl.textContent = (tsViewMode === 'sum')
+                    ? 'Phân tích & Xử lý 2 Nguồn âm — Tổng hợp sóng (u = uA + uB)'
+                    : 'Phân tích & Xử lý 2 Nguồn âm — Ghép sóng (Độ lệch pha Δφ)';
+            } else {
+                headerTitleEl.textContent = (tsViewMode === 'sum')
+                    ? 'Phân tích & Xử lý 2 Nguồn âm — Tổng hợp sóng'
+                    : 'Phân tích & Xử lý 2 Nguồn âm — Ghép sóng';
+            }
+        }
+
+        if (!continuousMode) {
+            // Chế độ tự dừng 2 nguồn: mở trực tiếp từ menu Phân tích đồ thị nên ẩn cụm chuyển tab, giữ nút Kết quả / Phương trình
+            if (modeToggleGroup) modeToggleGroup.style.setProperty('display', 'none', 'important');
+            if (btn) btn.style.setProperty('display', 'none', 'important');
+            showTsResults = false;
+            showTsEquations = false;
+            if (hudRes) hudRes.style.display = 'none';
+            if (hudEq) hudEq.style.display = 'none';
+            if (tsViewMode === 'sum') {
+                if (resBtn) resBtn.style.setProperty('display', 'none', 'important');
+                if (eqBtn) eqBtn.style.setProperty('display', 'inline-flex', 'important');
+            } else {
+                if (resBtn) resBtn.style.setProperty('display', 'inline-flex', 'important');
+                if (eqBtn) eqBtn.style.setProperty('display', 'none', 'important');
+            }
+        } else {
+            // Chế độ liên tục (Đo không dừng) 2 nguồn: hiện cụm nút Ghép sóng / Tổng hợp, chỉ hiển thị đồ thị (ẩn toàn bộ bảng kết quả, phương trình & banner chữ)
+            if (modeToggleGroup) modeToggleGroup.style.setProperty('display', 'flex', 'important');
+            if (btn) {
+                btn.style.setProperty('display', 'inline-flex', 'important');
+                if (isTsPaused) {
+                    btn.innerHTML = 'Tiếp tục';
+                    btn.className = "btn-green";
+                } else {
+                    btn.innerHTML = 'Dừng';
+                    btn.className = "btn-orange";
+                }
+            }
+            if (resBtn) resBtn.style.setProperty('display', 'none', 'important');
+            if (eqBtn) eqBtn.style.setProperty('display', 'none', 'important');
+            showTsResults = false;
+            showTsEquations = false;
+            if (hudRes) hudRes.style.setProperty('display', 'none', 'important');
+            if (hudEq) hudEq.style.setProperty('display', 'none', 'important');
+            if (warnEl) warnEl.style.setProperty('display', 'none', 'important');
+        }
+    }
+
     function freezeTwoSourceModal() {
         isPaused = true;
         isTsPaused = true;
@@ -4210,20 +4834,7 @@ async function checkAppVersion() {
             pauseButton.textContent = "Đo / Dừng";
             pauseButton.className = "btn-green";
         }
-        const btn = document.getElementById('tsPlayBtn');
-        const resBtn = document.getElementById('tsResultBtn');
-        const eqBtn = document.getElementById('tsEquationBtn');
-        if (btn) {
-            if (!isContinuousMode) {
-                btn.style.setProperty('display', 'none', 'important');
-            } else {
-                btn.style.setProperty('display', 'inline-flex', 'important');
-                btn.innerHTML = '▶ Tiếp tục';
-                btn.className = "btn-green";
-            }
-        }
-        if (resBtn) resBtn.style.setProperty('display', 'inline-flex', 'important');
-        if (eqBtn) eqBtn.style.setProperty('display', 'inline-flex', 'important');
+        syncTwoSourceControlsVisibility(isContinuousMode);
         if (channelConfig && channelConfig.A && channelConfig.A.data) {
             snapDataA = new Float32Array(channelConfig.A.data);
             snapIdxA = channelConfig.A.index;
@@ -4234,11 +4845,14 @@ async function checkAppVersion() {
         }
         computeAndUpdateTwoSourceMetrics(snapDataA, snapIdxA, snapDataB, snapIdxB, false);
         calculatePhaseAndDrawLive();
+        requestAnimationFrame(() => {
+            if (isTwoSourceModalOpen && isTsPaused) calculatePhaseAndDrawLive();
+        });
     }
 
     function openTwoSourceModal() {
         isContinuousMode = (modeSelect && modeSelect.value === 'continuous');
-        if (getDisplayMode() !== 'oscilloscope' || getActiveChannelMode() !== '2' || !isContinuousMode) {
+        if (getDisplayMode() !== 'oscilloscope' || getActiveChannelMode() !== '2') {
             return;
         }
         const hasCapturedData = (channelConfig.A.index > 0 || channelConfig.B.index > 0);
@@ -4273,21 +4887,7 @@ async function checkAppVersion() {
             else clearTimeout(stopTimer);
         }
 
-        const resBtn = document.getElementById('tsResultBtn'), eqBtn = document.getElementById('tsEquationBtn');
-        if (resBtn) resBtn.style.setProperty('display', 'none', 'important');
-        if (eqBtn) eqBtn.style.setProperty('display', 'none', 'important');
-
-        const btn = document.getElementById('tsPlayBtn');
-        if (btn) {
-            if (!isContinuousMode) {
-                btn.style.setProperty('display', 'none', 'important');
-            } else {
-                btn.style.setProperty('display', 'inline-flex', 'important');
-                btn.innerHTML = '⏸ Dừng';
-                btn.className = "btn-orange";
-            }
-        }
-
+        syncTwoSourceControlsVisibility(isContinuousMode);
         requestAnimationFrame(calculatePhaseAndDrawLive);
     }
 
@@ -4316,8 +4916,11 @@ async function checkAppVersion() {
 
     function toggleTsPlay() {
         isContinuousMode = (modeSelect && modeSelect.value === 'continuous');
+        if (!isContinuousMode) {
+            syncTwoSourceControlsVisibility(false);
+            return;
+        }
         isTsPaused = !isTsPaused;
-        const btn = document.getElementById('tsPlayBtn'), resBtn = document.getElementById('tsResultBtn'), eqBtn = document.getElementById('tsEquationBtn');
         if (!isTsPaused) {
             if (audioCtx && audioCtx.state === 'suspended') {
                 audioCtx.resume().catch(() => {});
@@ -4328,18 +4931,9 @@ async function checkAppVersion() {
                     pauseButton.textContent = "Đang đo...";
                     pauseButton.className = "btn-red";
                 }
-                if (!isContinuousMode) triggerAutoStop();
-                else clearTimeout(stopTimer);
+                clearTimeout(stopTimer);
             }
-            if (btn) {
-                if (!isContinuousMode) btn.style.setProperty('display', 'none', 'important');
-                else { btn.innerHTML = '⏸ Dừng'; btn.className = "btn-orange"; }
-            }
-            if (resBtn) resBtn.style.setProperty('display', 'none', 'important');
-            if (eqBtn) eqBtn.style.setProperty('display', 'none', 'important');
-            showTsResults = false; showTsEquations = false;
-            document.getElementById('hudResults').style.display = 'none';
-            document.getElementById('hudEquations').style.display = 'none';
+            syncTwoSourceControlsVisibility(true);
             requestAnimationFrame(calculatePhaseAndDrawLive);
         } else {
             freezeTwoSourceModal();
@@ -4362,12 +4956,20 @@ async function checkAppVersion() {
             ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, cw, ch);
             drawMainGrid(ctx, 0, 0, cw, ch, null, null, true);
 
-            let samplesDraw = Math.floor(sampleRate * totalTimeOnScreen);
+            const tsBounds = getTwoSourceTimeBounds();
+            if (isUserZoomed) {
+                totalTimeOnScreen = Math.max(tsBounds.minTime, Math.min(totalTimeOnScreen, tsBounds.maxTime));
+            } else {
+                const refF = (lockedFrequency > 0) ? lockedFrequency : ((detectedFrequency > 0) ? detectedFrequency : 440);
+                totalTimeOnScreen = Math.max(0.002, Math.min(5 * (1.0 / refF), tsBounds.maxTime));
+            }
+
+            let samplesDraw = Math.max(2, Math.floor(sampleRate * totalTimeOnScreen));
             let activeDataA = channelConfig.A ? channelConfig.A.data : null;
             let activeDataB = channelConfig.B ? channelConfig.B.data : null;
             if (!activeDataA || !activeDataB) return;
 
-            let len = activeDataA.length, cIdxA = channelConfig.A.index, cIdxB = channelConfig.B.index;
+            let cIdxA = channelConfig.A.index, cIdxB = channelConfig.B.index;
 
             if (!isTsPaused) {
                 let now = performance.now();
@@ -4381,61 +4983,90 @@ async function checkAppVersion() {
             let refDataB = isTsPaused ? snapDataB : activeDataB;
             let refIdxA = isTsPaused ? snapIdxA : cIdxA;
             let refIdxB = isTsPaused ? snapIdxB : cIdxB;
+            if (!refDataA || !refDataB || refDataA.length === 0 || refDataB.length === 0 || refIdxA <= 2 || refIdxB <= 2) {
+                if (isTwoSourceModalOpen && !isTsPaused) requestAnimationFrame(calculatePhaseAndDrawLive);
+                return;
+            }
 
-            let offsetA = findZeroCrossingOffset({ active: true, data: refDataA }, refIdxA, samplesDraw);
+            let lenA = refDataA.length;
+            let lenB = refDataB.length;
+            let offsetA;
+            if (isTsPaused) {
+                const centerA = findCenteredZeroCrossingIdx({ data: refDataA, index: refIdxA });
+                offsetA = refIdxA - centerA;
+            } else {
+                offsetA = findZeroCrossingOffset({ active: true, data: refDataA }, refIdxA, samplesDraw);
+            }
             let halfDraw = Math.floor(samplesDraw / 2);
             let startIdxA = refIdxA - offsetA - halfDraw;
             let startIdxB = refIdxB - offsetA - halfDraw;
+            const minValidA = Math.max(0, refIdxA - lenA), maxValidA = refIdxA - 1;
+            const minValidB = Math.max(0, refIdxB - lenB), maxValidB = refIdxB - 1;
 
-            ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+            ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
             let step = Math.max(1, Math.floor(samplesDraw / (cw * 2.0)));
 
             if (tsViewMode === 'overlay') {
-                document.getElementById('tsWarningText').style.display = 'none';
+                const warnEl = document.getElementById('tsWarningText');
+                if (warnEl) warnEl.style.display = 'none';
 
                 ctx.strokeStyle = '#ef4444'; ctx.beginPath();
+                let startedA = false;
                 for (let i = 0; i < samplesDraw; i += step) {
-                    let idxA = ((startIdxA + i) % len + len) % len;
-                    let val = refDataA[idxA];
-                    let x = cw / 2 + ((i - halfDraw) / samplesDraw) * cw, y = ch / 2 - (val * currentZoomY * ch / 2);
-                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    let rawA = startIdxA + i;
+                    if (rawA < minValidA || rawA > maxValidA) continue;
+                    let idxA = ((rawA % lenA) + lenA) % lenA;
+                    let val = refDataA[idxA] * oscAmpGainA;
+                    let x = cw / 2 + ((i - halfDraw) / samplesDraw) * cw;
+                    let y = Math.max(0, Math.min(ch, ch / 2 - (val * currentZoomY * ch / 2)));
+                    if (!startedA) { ctx.moveTo(x, y); startedA = true; } else ctx.lineTo(x, y);
                 }
-                ctx.stroke();
+                if (startedA) ctx.stroke();
 
                 ctx.strokeStyle = '#3b82f6'; ctx.beginPath();
+                let startedB = false;
                 for (let i = 0; i < samplesDraw; i += step) {
-                    let idxB = ((startIdxB + i) % len + len) % len;
-                    let val = refDataB[idxB];
-                    let x = cw / 2 + ((i - halfDraw) / samplesDraw) * cw, y = ch / 2 - (val * currentZoomY * ch / 2);
-                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    let rawB = startIdxB + i;
+                    if (rawB < minValidB || rawB > maxValidB) continue;
+                    let idxB = ((rawB % lenB) + lenB) % lenB;
+                    let val = refDataB[idxB] * oscAmpGainB;
+                    let x = cw / 2 + ((i - halfDraw) / samplesDraw) * cw;
+                    let y = Math.max(0, Math.min(ch, ch / 2 - (val * currentZoomY * ch / 2)));
+                    if (!startedB) { ctx.moveTo(x, y); startedB = true; } else ctx.lineTo(x, y);
                 }
-                ctx.stroke();
+                if (startedB) ctx.stroke();
             }
             else if (tsViewMode === 'sum') {
                 let diff = Math.abs(currentCalcFreqA - currentCalcFreqB);
                 let isSameFreq = (diff <= 3.0);
                 const warnEl = document.getElementById('tsWarningText');
+                const isContGraphOnly = isContinuousMode || (modeSelect && modeSelect.value === 'continuous');
 
-                if (currentCalcFreqA > 10 && currentCalcFreqB > 10 && !isSameFreq) {
+                if (!isContGraphOnly && currentCalcFreqA > 10 && currentCalcFreqB > 10 && !isSameFreq) {
                     if (warnEl) {
                         warnEl.style.display = 'block';
                         warnEl.style.background = 'linear-gradient(135deg, #7c3aed, #6d28d9)';
-                        warnEl.innerText = `🌊 Hiện tượng Sóng Phách: f_phách = ${diff.toFixed(1)} Hz (f₁ = ${currentCalcFreqA.toFixed(1)} Hz, f₂ = ${currentCalcFreqB.toFixed(1)} Hz)`;
+                        warnEl.innerText = ` Hiện tượng Sóng Phách: f_phách = ${diff.toFixed(1)} Hz (f₁ = ${currentCalcFreqA.toFixed(1)} Hz, f₂ = ${currentCalcFreqB.toFixed(1)} Hz)`;
                     }
                 } else {
                     if (warnEl) warnEl.style.display = 'none';
                 }
 
                 ctx.strokeStyle = '#8b5cf6'; ctx.beginPath();
+                let startedS = false;
                 for (let i = 0; i < samplesDraw; i += step) {
-                    let idxA = ((startIdxA + i) % len + len) % len;
-                    let idxB = ((startIdxB + i) % len + len) % len;
-                    let val = refDataA[idxA] + refDataB[idxB];
+                    let rawA = startIdxA + i;
+                    let rawB = startIdxB + i;
+                    if (rawA < minValidA || rawA > maxValidA || rawB < minValidB || rawB > maxValidB) continue;
+                    let idxA = ((rawA % lenA) + lenA) % lenA;
+                    let idxB = ((rawB % lenB) + lenB) % lenB;
+                    let val = (refDataA[idxA] * oscAmpGainA) + (refDataB[idxB] * oscAmpGainB);
 
-                    let x = cw / 2 + ((i - halfDraw) / samplesDraw) * cw, y = ch / 2 - (val * currentZoomY * ch / 2);
-                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    let x = cw / 2 + ((i - halfDraw) / samplesDraw) * cw;
+                    let y = Math.max(0, Math.min(ch, ch / 2 - (val * currentZoomY * ch / 2)));
+                    if (!startedS) { ctx.moveTo(x, y); startedS = true; } else ctx.lineTo(x, y);
                 }
-                ctx.stroke();
+                if (startedS) ctx.stroke();
             }
         }
         if (isTwoSourceModalOpen && !isTsPaused) requestAnimationFrame(calculatePhaseAndDrawLive);
@@ -4487,8 +5118,8 @@ async function checkAppVersion() {
         if (!trimmed) return '';
 
         let cleanText = trimmed
-            .replace(/\$\$[\s\S]*?\$\$/g, ' MATH ')
-            .replace(/\$[^$\n]+?\$/g, ' MATH ')
+            .replace(/\$\$[\s\S]*?\$\$/g, 'MATH ')
+            .replace(/\$[^$\n]+?\$/g, 'MATH ')
             .replace(/<[^>]+>/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
@@ -4547,21 +5178,21 @@ async function checkAppVersion() {
         return protectedStr.replace(/\n/g, '<br>');
     }
 
-    function toggleChat() { const widget = document.getElementById('fox-chat-widget'); widget.classList.toggle('open'); if (widget.classList.contains('open')) { setTimeout(() => document.getElementById('fox-chat-input').focus(), 300); } }
+    function toggleChat() { const widget = document.getElementById('fox-chat-widget'); widget.classList.toggle('open'); if (widget.classList.contains('open')) { setTimeout(() => document.getElementById('fox-chat-input').focus(), 300); } else if (typeof KhoaHocTTS !== 'undefined') { KhoaHocTTS.stop(); } }
     function toggleChatTheme() { const chatBox = document.getElementById('fox-chat-box'); chatBox.classList.toggle('light-theme'); }
-    function updateFoxLiveFrequency(freq) { const freqTag = document.getElementById('foxLiveFreqTag'); if (freqTag) freqTag.innerText = freq.toFixed(1) + ' Hz'; }
+    function updateFoxLiveFrequency(freq) { const freqTag = document.getElementById('foxLiveFreqTag'); if (freqTag) freqTag.innerText = freq.toFixed(1) + 'Hz'; }
 
     function toggleFoxRole() {
         const btn = document.getElementById('foxRoleToggleBtn');
         if (currentFoxRole === 'student') {
             currentFoxRole = 'teacher';
-            btn.innerHTML = "👨‍🏫 GV";
+            btn.innerHTML = "GV";
             btn.style.borderColor = "#f97316";
             btn.style.color = "#ff7849";
             addChatMessage('bot', "Đã chuyển sang <b>Chế độ Giáo viên</b>: AI sẽ cung cấp gợi ý sư phạm chuyên sâu, chuẩn kiến thức SGK vật lý và lưu ý an toàn phòng thí nghiệm.");
         } else {
             currentFoxRole = 'student';
-            btn.innerHTML = "👨‍🎓 HS";
+            btn.innerHTML = "HS";
             btn.style.borderColor = "#475569";
             btn.style.color = "#38bdf8";
             addChatMessage('bot', "Đã chuyển sang <b>Chế độ Học sinh</b>: AI sẽ đóng vai trò gia sư gợi ý, hướng dẫn tư duy từng bước.");
@@ -4615,7 +5246,7 @@ async function checkAppVersion() {
                     ctx.putImageData(imgData, 0, 0);
                 } catch (e) { }
 
-                resolve(c.toDataURL('image/jpeg', quality));
+                const outUrl = c.toDataURL('image/jpeg', quality); c.width = 0; c.height = 0; resolve(outUrl);
             };
             img.onerror = () => resolve(dataUrl);
             img.src = dataUrl;
@@ -4890,7 +5521,7 @@ async function checkAppVersion() {
     async function processSelectedImageFile(file, inputElToReset = null) {
         if (!file) return;
         if (file.size > 15 * 1024 * 1024) {
-            alert("⚠️ Dung lượng ảnh quá lớn (> 15MB). Vui lòng chọn ảnh nhẹ hơn!");
+            alert("Dung lượng ảnh quá lớn (> 15MB). Vui lòng chọn ảnh nhẹ hơn!");
             if (inputElToReset) inputElToReset.value = '';
             return;
         }
@@ -4932,7 +5563,7 @@ async function checkAppVersion() {
         let reportText = "=== BÁO CÁO LỊCH SỬ CHAT - Fox-lab ===\n";
         reportText += "Thời gian xuất: " + new Date().toLocaleString() + "\n";
         if (detectedFrequency > 0) {
-            reportText += "Tần số khảo sát hiện tại: " + detectedFrequency.toFixed(1) + " Hz\n";
+            reportText += "Tần số khảo sát hiện tại: " + detectedFrequency.toFixed(1) + "Hz\n";
         }
         reportText += "\n";
 
@@ -4982,7 +5613,7 @@ async function checkAppVersion() {
     let isListening = false;
     let isVoiceSession = false;
 
-    if ('speechSynthesis' in window) {
+    if ('speechSynthesis'in window) {
         window.speechSynthesis.onvoiceschanged = () => {
             try { window.speechSynthesis.getVoices(); } catch (e) { }
         };
@@ -5019,7 +5650,7 @@ async function checkAppVersion() {
             isVoiceSession = false;
             stopSpeechRecognition();
             if (event.error === 'not-allowed') {
-                alert("⚠️ Vui lòng cấp quyền truy cập Microphone trên trình duyệt để sử dụng tính năng này!");
+                alert("Vui lòng cấp quyền truy cập Microphone trên trình duyệt để sử dụng tính năng này!");
             }
         };
 
@@ -5056,7 +5687,7 @@ async function checkAppVersion() {
         foxMicBtn.style.opacity = '0.4';
         foxMicBtn.title = "Trình duyệt không hỗ trợ nhận diện giọng nói";
         foxMicBtn.addEventListener('click', () => {
-            alert("⚠️ Trình duyệt hiện tại chưa hỗ trợ Nhận diện giọng nói. Vui lòng thử trên Google Chrome hoặc Cốc Cốc!");
+            alert("Trình duyệt hiện tại chưa hỗ trợ Nhận diện giọng nói. Vui lòng thử trên Google Chrome hoặc Cốc Cốc!");
         });
     }
 
@@ -5072,7 +5703,458 @@ async function checkAppVersion() {
     }
 
     
-    // [Đã loại bỏ hoàn toàn tính năng trợ lý đọc phản hồi thành tiếng (TTS) theo yêu cầu]
+    // ========================================================
+    // HỆ THỐNG ĐỌC PHẢN HỒI AI TIẾNG VIỆT CHUẨN KHOA HỌC (TTS)
+    // Tích hợp dịch công thức LaTeX -> Tiếng Việt + SSML + GAS Proxy + Fallback trình duyệt
+    // ========================================================
+    const KhoaHocTTS = (function () {
+        const CONFIG = {
+            voice: 'vi-VN-Neural2-A', // Giọng nữ tự nhiên
+            speakingRate: 1.0,
+            maxChunkChars: 900
+        };
+
+        let currentAudio = null;
+        let currentBtn = null;
+        let activeUtterance = null;
+        let fallbackTimerId = null;
+        let isStoppedByUser = false;
+        const audioCache = new Map();
+
+        function chuyenDoiLaTeX(text) {
+            if (!text) return '';
+            let t = String(text);
+            t = t.replace(/\$\$([\s\S]*?)\$\$/g, ' $1 ');
+            t = t.replace(/\$([^$\n]+?)\$/g, ' $1 ');
+            t = t.replace(/\\\[([\s\S]*?)\\\]/g, ' $1 ');
+            t = t.replace(/\\\(([\s\S]*?)\\\)/g, ' $1 ');
+
+            // Phân số (lặp 3 lần hỗ trợ phân số lồng nhau)
+            for (let i = 0; i < 3; i++) {
+                t = t.replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1 phần $2');
+            }
+
+            // Căn bậc n và căn bậc hai
+            t = t.replace(/\\sqrt\[([^\]]+)\]\{([^{}]+)\}/g, 'căn bậc $1 của $2');
+            for (let i = 0; i < 2; i++) {
+                t = t.replace(/\\sqrt\{([^{}]+)\}/g, 'căn bậc hai của $1');
+            }
+
+            // Lũy thừa & chỉ số dưới Vật lý / Toán
+            t = t.replace(/\^\{2\}/g, 'bình phương');
+            t = t.replace(/\^\{3\}/g, 'lập phương');
+            t = t.replace(/\^\{([^{}]+)\}/g, 'mũ $1');
+            t = t.replace(/\^2\b/g, 'bình phương');
+            t = t.replace(/\^3\b/g, 'lập phương');
+            t = t.replace(/\^([a-zA-Z0-9])/g, 'mũ $1');
+            t = t.replace(/_\{([^{}]+)\}/g, ' $1');
+            t = t.replace(/_([a-zA-Z0-9])/g, ' $1');
+
+            const latexDict = [
+                { regex: /\\Delta\b/g, replace: 'đen-ta ' },
+                { regex: /\\delta\b/g, replace: 'đen-ta ' },
+                { regex: /\\omega\b/g, replace: 'ô-mê-ga ' },
+                { regex: /\\Omega\b/g, replace: 'ôm ' },
+                { regex: /\\pi\b/g, replace: 'pi ' },
+                { regex: /\\lambda\b/g, replace: 'lam-đa ' },
+                { regex: /\\varphi\b|\\phi\b|\\Phi\b/g, replace: 'phi ' },
+                { regex: /\\alpha\b/g, replace: 'an-pha ' },
+                { regex: /\\beta\b/g, replace: 'bê-ta ' },
+                { regex: /\\gamma\b/g, replace: 'gam-ma ' },
+                { regex: /\\theta\b/g, replace: 'thê-ta ' },
+                { regex: /\\mu\b/g, replace: 'muy ' },
+                { regex: /\\rho\b/g, replace: 'rô ' },
+                { regex: /\\sigma\b/g, replace: 'xích-ma ' },
+                { regex: /\\varepsilon\b|\\epsilon\b/g, replace: 'ép-xi-lon ' },
+
+                { regex: /\\times\b|\\cdot\b/g, replace: 'nhân ' },
+                { regex: /\\div\b/g, replace: 'chia ' },
+                { regex: /\\pm\b/g, replace: 'cộng trừ ' },
+                { regex: /\\approx\b/g, replace: 'xấp xỉ ' },
+                { regex: /\\neq\b/g, replace: 'khác ' },
+                { regex: /\\leq\b|\\le\b/g, replace: 'nhỏ hơn hoặc bằng ' },
+                { regex: /\\geq\b|\\ge\b/g, replace: 'lớn hơn hoặc bằng ' },
+                { regex: /\\Rightarrow\b|\\implies\b|\\rightarrow\b|\\to\b/g, replace: 'suy ra ' },
+                { regex: /\\Leftrightarrow\b|\\iff\b/g, replace: 'tương đương ' },
+                { regex: /\\infty\b/g, replace: 'vô cùng ' },
+                { regex: /\\circ\b/g, replace: 'độ ' },
+
+                { regex: /\\sin\b/g, replace: 'sin ' },
+                { regex: /\\cos\b/g, replace: 'cốt ' },
+                { regex: /\\tan\b/g, replace: 'tang ' },
+                { regex: /\\cot\b/g, replace: 'cô-tang ' },
+                { regex: /\\log\b/g, replace: 'lô-ga-rít ' },
+                { regex: /\\ln\b/g, replace: 'lô-ga-rít tự nhiên của ' },
+
+                { regex: /\\(?:text|mathrm|mathbf|unit)\{([^{}]+)\}/g, replace: ' $1 ' },
+                { regex: /\\left|\\right|\\,|\\;|\\!/g, replace: ' ' },
+                { regex: /[{}]/g, replace: '' }
+            ];
+
+            latexDict.forEach((item) => {
+                t = t.replace(item.regex, item.replace);
+            });
+            return t;
+        }
+
+        function chuanHoaVanBanThuan(rawText) {
+            let text = chuyenDoiLaTeX(rawText);
+            text = text
+                .replace(/<br\s*\/?>/gi, '\n')
+                .replace(/<[^>]*>?/gm, ' ')
+                .replace(/[*#_`~•]/g, ' ')
+                .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ');
+
+            const tuDienKhoaHoc = [
+                { regex: /(\d+(?:[.,]\d+)?)\s*Hz\b/gi, replace: '$1 Héc' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*kHz\b/gi, replace: '$1 ki-lô-héc' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*dB\b/gi, replace: '$1 đề-xi-ben' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*mA\b/g, replace: '$1 mi-li-am-pe' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*A\b/g, replace: '$1 am-pe' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*V\b/g, replace: '$1 vôn' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*W\b/g, replace: '$1 oát' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*Ω\b/g, replace: '$1 ôm' },
+                { regex: /m\/s²|m\/s\^2/gi, replace: 'mét trên giây bình phương' },
+                { regex: /m\/s/gi, replace: 'mét trên giây' },
+                { regex: /km\/h/gi, replace: 'ki-lô-mét trên giờ' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*ms\b/g, replace: '$1 mi-li-giây' },
+                { regex: /(\d+(?:[.,]\d+)?)\s*°C/g, replace: '$1 độ Xê' },
+                { regex: /λ/g, replace: 'lam-đa ' },
+                { regex: /ω/g, replace: 'ô-mê-ga ' },
+                { regex: /φ/g, replace: 'phi ' },
+                { regex: /Δ/g, replace: 'đen-ta ' },
+                { regex: /π/g, replace: 'pi ' },
+                { regex: /√\(([^)]+)\)/g, replace: 'căn bậc hai của $1' },
+                { regex: /√(\w+)/g, replace: 'căn bậc hai của $1' },
+                { regex: /≈/g, replace: 'xấp xỉ ' },
+                { regex: /≠/g, replace: 'khác ' },
+                { regex: /≤/g, replace: 'nhỏ hơn hoặc bằng ' },
+                { regex: /≥/g, replace: 'lớn hơn hoặc bằng ' },
+                { regex: /⇒|→/g, replace: 'suy ra ' },
+                { regex: /⇔/g, replace: 'tương đương ' },
+                { regex: /×/g, replace: 'nhân ' },
+                { regex: /÷/g, replace: 'chia ' },
+                { regex: /²/g, replace: 'bình phương' },
+                { regex: /³/g, replace: 'lập phương' },
+                { regex: /Fox-lab/gi, replace: 'Phốc Láp' }
+            ];
+
+            tuDienKhoaHoc.forEach((item) => {
+                text = text.replace(item.regex, item.replace);
+            });
+
+            text = text.replace(/(\d+)\.(\d+)/g, '$1 phẩy $2');
+            return text;
+        }
+
+        function taoChuoiSSML(rawText) {
+            let text = chuanHoaVanBanThuan(rawText);
+            text = text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            text = text.replace(/\n{2,}/g, '<break time="500ms"/>');
+            text = text.replace(/\n/g, '<break time="320ms"/>');
+            text = text.replace(
+                /([A-Za-zÀ-ỹ0-9\(\)\/\+\-\s]{1,30})\s*=\s*([A-Za-zÀ-ỹ0-9\(\)\/\+\-\s\.,]{1,40})/g,
+                '<prosody rate="92%">$1 <break time="160ms"/> bằng <break time="160ms"/> $2</prosody><break time="220ms"/>'
+            );
+            text = text.replace(
+                /\b(suy ra|tương đương|ta có|thay số)\b/gi,
+                '<break time="220ms"/>$1<break time="140ms"/>'
+            );
+            text = text.replace(/\s+/g, ' ').trim();
+            return `<speak>${text}</speak>`;
+        }
+
+        function chiaNhoVanBan(rawText, maxLen) {
+            const sentences = rawText.split(/(?<=[.!?\n])\s+/);
+            const chunks = [];
+            let current = '';
+            for (const s of sentences) {
+                if ((current + ' ' + s).length > maxLen && current.trim()) {
+                    chunks.push(current.trim());
+                    current = s;
+                } else {
+                    current = current ? (current + ' ' + s) : s;
+                }
+            }
+            if (current.trim()) chunks.push(current.trim());
+            return chunks.length ? chunks : [rawText];
+        }
+
+        function chiaCauNganTrinhDuyet(plainText, maxLen = 160) {
+            const rawSentences = plainText.split(/(?<=[.!?;:\n])\s+/);
+            const out = [];
+            let buf = '';
+            for (const part of rawSentences) {
+                const seg = part.trim();
+                if (!seg) continue;
+                if (seg.length > maxLen) {
+                    if (buf) { out.push(buf.trim()); buf = ''; }
+                    const words = seg.split(/\s+/);
+                    let sub = '';
+                    for (const w of words) {
+                        if ((sub + ' ' + w).length > maxLen && sub) {
+                            out.push(sub.trim());
+                            sub = w;
+                        } else {
+                            sub = sub ? (sub + ' ' + w) : w;
+                        }
+                    }
+                    if (sub) out.push(sub.trim());
+                } else if ((buf + ' ' + seg).length > maxLen && buf) {
+                    out.push(buf.trim());
+                    buf = seg;
+                } else {
+                    buf = buf ? (buf + ' ' + seg) : seg;
+                }
+            }
+            if (buf.trim()) out.push(buf.trim());
+            return out.length ? out : [plainText];
+        }
+
+        function unlockBrowserSpeech() {
+            if (!('speechSynthesis'in window)) return;
+            try {
+                window.speechSynthesis.getVoices();
+                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+                const silent = new SpeechSynthesisUtterance('');
+                silent.volume = 0;
+                window.speechSynthesis.speak(silent);
+            } catch (e) {}
+        }
+
+        async function fetchAudioFromGAS(ssmlString, plainChunk) {
+            if (typeof CHAT_GAS_URL === 'undefined' || !CHAT_GAS_URL) {
+                throw new Error('Chưa cấu hình CHAT_GAS_URL');
+            }
+            const controller = new AbortController();
+            const timerId = setTimeout(() => controller.abort(), 25000);
+            try {
+                const response = await fetch(CHAT_GAS_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'tts',
+                        ssml: ssmlString,
+                        plainText: plainChunk,
+                        voice: CONFIG.voice,
+                        rate: CONFIG.speakingRate
+                    }),
+                    signal: controller.signal
+                });
+                clearTimeout(timerId);
+                if (!response.ok) throw new Error('Không thể kết nối tới GAS Web App');
+                const result = await response.json();
+                if (result.status !== 'success' || !result.audioBase64) {
+                    throw new Error(result.message || 'GAS trả về lỗi TTS');
+                }
+                const mimeType = result.mimeType || 'audio/mp3';
+                return `data:${mimeType};base64,${result.audioBase64}`;
+            } catch (err) {
+                clearTimeout(timerId);
+                throw err;
+            }
+        }
+
+        function playAudioPromise(audioSrc, btn) {
+            return new Promise((resolve, reject) => {
+                if (isStoppedByUser) return resolve();
+                currentAudio = new Audio(audioSrc);
+                currentAudio.onplay = () => updateBtnUI(btn, 'Dừng đọc', true);
+                currentAudio.onended = () => {
+                    currentAudio = null;
+                    resolve();
+                };
+                currentAudio.onerror = (e) => {
+                    currentAudio = null;
+                    reject(e);
+                };
+                currentAudio.play().catch(reject);
+            });
+        }
+
+        function speakFallbackBrowser(rawText, btn) {
+            if (!('speechSynthesis'in window)) {
+                alert('Trình duyệt hiện tại chưa hỗ trợ đọc văn bản thành tiếng.');
+                resetState();
+                return;
+            }
+            try {
+                window.speechSynthesis.cancel();
+                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            } catch (e) {}
+
+            const plainText = chuanHoaVanBanThuan(rawText)
+                .replace(/\n+/g, '. ')
+                .replace(/\s*=\s*/g, 'bằng ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            if (!plainText) {
+                resetState();
+                return;
+            }
+
+            const chunks = chiaCauNganTrinhDuyet(plainText, 160);
+            const voices = window.speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().includes('vi'));
+            const preferredVoice = voices.length > 0
+                ? (voices.find((v) => /HoaiMy|NamMinh|Google|Microsoft/i.test(v.name)) || voices[0])
+                : null;
+
+            let idx = 0;
+
+            function speakNextChunk() {
+                if (isStoppedByUser || idx >= chunks.length) {
+                    activeUtterance = null;
+                    resetState();
+                    return;
+                }
+
+                const utterance = new SpeechSynthesisUtterance(chunks[idx]);
+                utterance.lang = 'vi-VN';
+                utterance.rate = CONFIG.speakingRate;
+                if (preferredVoice) utterance.voice = preferredVoice;
+                activeUtterance = utterance;
+
+                utterance.onstart = () => updateBtnUI(btn, 'Dừng đọc', true);
+                utterance.onend = () => {
+                    if (isStoppedByUser) return;
+                    idx++;
+                    speakNextChunk();
+                };
+                utterance.onerror = (ev) => {
+                    const errCode = ev && ev.error ? ev.error : '';
+                    if (isStoppedByUser || errCode === 'canceled' || errCode === 'interrupted') {
+                        return;
+                    }
+                    console.warn('[SpeechSynthesis Error]:', errCode);
+                    activeUtterance = null;
+                    if (btn) {
+                        updateBtnUI(btn, 'Chưa có giọng đọc', false);
+                        setTimeout(() => {
+                            if (!currentBtn && btn.textContent.includes('Chưa có giọng đọc')) {
+                                updateBtnUI(btn, 'Nghe', false);
+                            }
+                        }, 2200);
+                    }
+                    currentBtn = null;
+                };
+
+                try {
+                    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+                    window.speechSynthesis.speak(utterance);
+                } catch (err) {
+                    console.warn('[SpeechSynthesis Exception]:', err);
+                    activeUtterance = null;
+                    resetState();
+                }
+            }
+
+            if (fallbackTimerId) clearTimeout(fallbackTimerId);
+            fallbackTimerId = setTimeout(() => {
+                fallbackTimerId = null;
+                if (!isStoppedByUser) speakNextChunk();
+            }, 60);
+        }
+
+        async function toggleSpeak(rawText, buttonElement = null) {
+            const isSameBtnSpeaking =
+                currentBtn === buttonElement &&
+                (currentAudio || activeUtterance || (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis.speaking));
+
+            if (isSameBtnSpeaking) {
+                stop();
+                return;
+            }
+
+            stop();
+            if (!rawText || !rawText.trim()) return;
+
+            unlockBrowserSpeech();
+            isStoppedByUser = false;
+            currentBtn = buttonElement;
+            updateBtnUI(buttonElement, '⏳ Đang tải giọng...', true);
+
+            try {
+                const chunks = chiaNhoVanBan(rawText, CONFIG.maxChunkChars);
+                for (let i = 0; i < chunks.length; i++) {
+                    if (isStoppedByUser) break;
+                    const plainChunk = chuanHoaVanBanThuan(chunks[i])
+                        .replace(/\n+/g, '. ')
+                        .replace(/\s*=\s*/g, 'bằng ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                    const ssmlString = taoChuoiSSML(chunks[i]);
+                    const cacheKey = plainChunk || ssmlString;
+                    let audioSrc = audioCache.get(cacheKey);
+                    if (!audioSrc) {
+                        audioSrc = await fetchAudioFromGAS(ssmlString, plainChunk);
+                        audioCache.set(cacheKey, audioSrc);
+                    }
+                    if (isStoppedByUser) break;
+                    await playAudioPromise(audioSrc, buttonElement);
+                }
+                if (!isStoppedByUser) resetState();
+            } catch (err) {
+                console.warn('[KhoaHocTTS Fallback sang giọng trình duyệt]:', err.message);
+                if (!isStoppedByUser) {
+                    speakFallbackBrowser(rawText, buttonElement);
+                }
+            }
+        }
+
+        function stop() {
+            isStoppedByUser = true;
+            if (fallbackTimerId) {
+                clearTimeout(fallbackTimerId);
+                fallbackTimerId = null;
+            }
+            activeUtterance = null;
+            if (currentAudio) {
+                try {
+                    currentAudio.pause();
+                    currentAudio.currentTime = 0;
+                } catch (e) {}
+                currentAudio = null;
+            }
+            if ('speechSynthesis'in window) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+            resetState();
+        }
+
+        function updateBtnUI(btn, label, active) {
+            if (!btn) return;
+            btn.innerHTML = label;
+            if (active) btn.classList.add('is-speaking');
+            else btn.classList.remove('is-speaking');
+        }
+
+        function resetState() {
+            updateBtnUI(currentBtn, 'Nghe', false);
+            currentBtn = null;
+        }
+
+        return {
+            speak: toggleSpeak,
+            stop: stop
+        };
+    })();
+
+    window.speakFoxText = function (btn) {
+        const group = btn.closest('.fox-msg-group');
+        const bubble = group ? group.querySelector('.fox-msg-bubble') : null;
+        let textToSpeak = btn.dataset.speakText || '';
+        if (!textToSpeak && bubble) {
+            const clone = bubble.cloneNode(true);
+            clone.querySelectorAll('mjx-container, mjx-assistive-mml, script, style').forEach(el => el.remove());
+            textToSpeak = clone.innerText || clone.textContent || '';
+        }
+        KhoaHocTTS.speak(textToSpeak, btn);
+    };
 
     let foxChatHistory = [];
     let activeConversationImageBase64 = null;
@@ -5101,12 +6183,12 @@ async function checkAppVersion() {
         if (pDegEl && pDegEl.innerText) phaseDeg = pDegEl.innerText;
         if (pRadEl && pRadEl.innerText) phaseRad = pRadEl.innerText;
 
-        let timeBase = (typeof totalTimeOnScreen !== 'undefined') ? (totalTimeOnScreen / 10 * 1000).toFixed(2) + ' ms/ô' : '1.42 ms/ô';
+        let timeBase = (typeof totalTimeOnScreen !== 'undefined') ? (totalTimeOnScreen / 10 * 1000).toFixed(2) + 'ms/ô' : '1.42 ms/ô';
 
         let fftPeak = null;
         const fftTargetEl = document.getElementById('fftTargetFreq');
         if (fftTargetEl && fftTargetEl.value) {
-            fftPeak = fftTargetEl.value + ' Hz';
+            fftPeak = fftTargetEl.value + 'Hz';
         }
 
         return {
@@ -5115,19 +6197,19 @@ async function checkAppVersion() {
             timeBaseMs: timeBase,
             channelA: {
                 active: !!(channelConfig && channelConfig.A && channelConfig.A.active),
-                frequency: fA > 0 ? fA.toFixed(1) + ' Hz' : '0.0 Hz',
-                period: fA > 0 ? (1000 / fA).toFixed(2) + ' ms' : '0.00 ms',
+                frequency: fA > 0 ? fA.toFixed(1) + 'Hz' : '0.0 Hz',
+                period: fA > 0 ? (1000 / fA).toFixed(2) + 'ms' : '0.00 ms',
                 amplitudePeak: ampA
             },
             channelB: {
                 active: !!(channelConfig && channelConfig.B && channelConfig.B.active),
-                frequency: fB > 0 ? fB.toFixed(1) + ' Hz' : '0.0 Hz',
-                period: fB > 0 ? (1000 / fB).toFixed(2) + ' ms' : '0.00 ms',
+                frequency: fB > 0 ? fB.toFixed(1) + 'Hz' : '0.0 Hz',
+                period: fB > 0 ? (1000 / fB).toFixed(2) + 'ms' : '0.00 ms',
                 amplitudePeak: ampB
             },
             phaseDifference: {
                 degrees: phaseDeg + '°',
-                radians: phaseRad + ' rad'
+                radians: phaseRad + 'rad'
             },
             fftPeak: fftPeak
         };
@@ -5255,8 +6337,8 @@ async function checkAppVersion() {
             return true;
         }
         const clean = String(currentText)
-            .replace(/\$\$[\s\S]*?\$\$/g, ' MATH ')
-            .replace(/\$[^$\n]+?\$/g, ' MATH ')
+            .replace(/\$\$[\s\S]*?\$\$/g, 'MATH ')
+            .replace(/\$[^$\n]+?\$/g, 'MATH ')
             .replace(/<[^>]+>/g, ' ')
             .trim();
         if (!clean) return false;
@@ -5315,7 +6397,7 @@ async function checkAppVersion() {
         let scanReportToSend = "";
 
         if (hasNewUpload) {
-            userDisplayHtml = `<img src="${uploadedImageBase64}" class="fox-preview-img"><br>` + safeUserText;
+            userDisplayHtml = `<img src="${uploadedImageBase64}"class="fox-preview-img"><br>` + safeUserText;
             imgBase64ToSend = uploadedImageBase64;
             activeConversationImageBase64 = uploadedImageBase64;
             activeConversationImageScanReport = uploadedImageScanReport;
@@ -5460,7 +6542,7 @@ async function checkAppVersion() {
         const textToCopy = btn.dataset.copyText || (bubble ? bubble.innerText : '');
         navigator.clipboard.writeText(textToCopy).then(() => {
             let oldText = btn.innerText;
-            btn.innerText = "Đã Copy ✓";
+            btn.innerText = "Đã Copy ";
             setTimeout(() => btn.innerText = oldText, 1500);
         });
     };
@@ -5470,14 +6552,18 @@ async function checkAppVersion() {
         let html = ''; if (sender === 'bot') html += `<div class="fox-msg-avatar">${FOX_AVATAR_SVG}</div>`;
         const safeText = sanitizeChatHtml(text);
         const formattedText = sender === 'bot' ? formatMathText(safeText) : safeText;
-        let copyBtn = sender === 'bot' ? `<button class="fox-copy-btn" onclick="copyFoxText(this)">Copy</button><button class="fox-export-btn" onclick="exportChatReport(this)">📥 Tải báo cáo</button>` : '';
-        let actionsBar = sender === 'bot' ? `<div class="fox-msg-actions-bar">${copyBtn}</div>` : '';
+        let actionBtns = sender === 'bot'
+            ? `<button class="fox-speak-btn"onclick="speakFoxText(this)"title="Nghe AI đọc phản hồi">Nghe</button><button class="fox-copy-btn"onclick="copyFoxText(this)">Copy</button><button class="fox-export-btn"onclick="exportChatReport(this)">Tải báo cáo</button>`
+            : '';
+        let actionsBar = sender === 'bot' ? `<div class="fox-msg-actions-bar">${actionBtns}</div>` : '';
         html += `<div class="fox-msg-group"><div class="fox-msg-bubble">${formattedText}</div>${actionsBar}</div>`;
         row.innerHTML = html;
         if (sender === 'bot') {
+            const plainRaw = stripHtmlToPlainText(formattedText);
             const cBtn = row.querySelector('.fox-copy-btn');
-            if (cBtn) cBtn.dataset.copyText = stripHtmlToPlainText(formattedText);
-            
+            if (cBtn) cBtn.dataset.copyText = plainRaw;
+            const sBtn = row.querySelector('.fox-speak-btn');
+            if (sBtn) sBtn.dataset.speakText = plainRaw;
         }
         chatContent.appendChild(row); chatContent.scrollTop = chatContent.scrollHeight;
 
@@ -5501,7 +6587,7 @@ async function checkAppVersion() {
 
 /**
  * graph-snapshot.js
- * Module tự động gắn nút "📷 Xuất ảnh đồ thị" lên TẤT CẢ các vùng đồ thị (<canvas>)
+ * Module tự động gắn nút "Xuất ảnh đồ thị"lên TẤT CẢ các vùng đồ thị (<canvas>)
  * trên mọi trang/tab của ứng dụng đo (Dao động kí, Phổ tần số, Mức cường độ âm, Báo cáo...).
  *
  * Đặc điểm:
@@ -5514,7 +6600,7 @@ async function checkAppVersion() {
   "use strict";
 
   const DEFAULT_CONFIG = {
-    buttonText: "📷 Xuất ảnh đồ thị",
+    buttonText: "Xuất ảnh đồ thị",
     filePrefix: "DoThi_DoAm",
     addTimestampWatermark: true, // Ghi nhỏ ngày giờ chụp ở góc dưới phải ảnh xuất
     minWidth: 140,               // Bỏ qua các canvas icon nhỏ
@@ -5733,7 +6819,7 @@ async function checkAppVersion() {
       <div class="gs-modal-card">
         <div style="font-weight:bold; font-size:14px;">Ảnh chụp vùng đồ thị (${fileName})</div>
         <div style="font-size:12px; color:#cbd5e1; margin-top:4px;">Nhấn giữ vào ảnh bên dưới để lưu về máy</div>
-        <img src="${dataUrl}" alt="Đồ thị sóng âm" />
+        <img src="${dataUrl}"alt="Đồ thị sóng âm" />
         <button class="gs-modal-close">Đóng</button>
       </div>
     `;
@@ -5795,8 +6881,14 @@ async function checkAppVersion() {
     scanAndAttachAll();
   }
 
+  let gsScanScheduled = false;
   const observer = new MutationObserver(() => {
-    scanAndAttachAll();
+    if (gsScanScheduled) return;
+    gsScanScheduled = true;
+    requestAnimationFrame(() => {
+      gsScanScheduled = false;
+      scanAndAttachAll();
+    });
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
 })();
@@ -5805,25 +6897,9 @@ async function checkAppVersion() {
     "use strict";
 
     const EXP_STORAGE_KEY = "daodongki_report_data";
-    const EXP_DEFAULT_TITLE = "BÁO CÁO KẾT QUẢ THỰC HÀNH KHẢO SÁT SÓNG ÂM";
-
-    let expOscRows = [];
-    let expFftRows = [];
-    let expDbRows = [];
-    let expLiveImages = { osc: null, fft: null, db: null };
     let cachedFftSnapshot = null;
-    let lastSyncedDbSignature = "";
-    let expSingleRowFlags = { osc: false, fft: false, db: false };
 
     function showExpToast(text) {
-        const toast = document.getElementById("expToastMsg");
-        if (toast) {
-            toast.textContent = text;
-            toast.classList.add("show");
-            clearTimeout(window._expToastTimer);
-            window._expToastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
-            return;
-        }
         let globalToast = document.getElementById("gs-global-toast");
         if (!globalToast) {
             globalToast = document.createElement("div");
@@ -5846,41 +6922,6 @@ async function checkAppVersion() {
         } catch (e) {
             return null;
         }
-    }
-
-    // Tự động nhận diện có phải dữ liệu mẫu mặc định ban đầu hay không
-    function isSampleOscRows(rows) {
-        if (!Array.isArray(rows) || rows.length !== 3) return false;
-        return rows[0]?.soChuKi === 5 && Number(rows[0]?.deltaT_ms) === 11.35 &&
-               rows[1]?.soChuKi === 5 && Number(rows[1]?.deltaT_ms) === 11.38 &&
-               rows[2]?.soChuKi === 5 && Number(rows[2]?.deltaT_ms) === 11.34;
-    }
-
-    function isSampleFftRows(rows) {
-        if (!Array.isArray(rows) || rows.length !== 3) return false;
-        return String(rows[0]?.nguon || "").includes("Âm thoa chuẩn 440 Hz") &&
-               String(rows[1]?.nguon || "").includes("Sáo trúc");
-    }
-
-    function isSampleDbRows(rows) {
-        if (!Array.isArray(rows) || rows.length !== 3) return false;
-        return Number(rows[0]?.r) === 0.5 && Number(rows[0]?.lAvg) === 75.0 &&
-               Number(rows[1]?.r) === 1.0 && Number(rows[1]?.lAvg) === 68.8;
-    }
-
-    // Cập nhật 1 dòng dữ liệu theo quy tắc:
-    // - Nếu người dùng đã chỉnh bảng về còn 1 dòng (singleRow = true): ghi đè dòng 1 bằng dữ liệu mới nhất.
-    // - Ngược lại: mỗi lần đồng bộ nối thêm 1 dòng mới (Lần 1 -> Lần 2 -> Lần 3...).
-    function applySingleRowSync(existingRows, newRow, isSingleRowMode, isSampleChecker) {
-        const cleanExisting = Array.isArray(existingRows) ? existingRows.slice() : [];
-        if (cleanExisting.length === 0 || (typeof isSampleChecker === "function" && isSampleChecker(cleanExisting))) {
-            return [newRow];
-        }
-        if (isSingleRowMode) {
-            return [newRow];
-        }
-        cleanExisting.push(newRow);
-        return cleanExisting;
     }
 
     // Lưu lại kết quả & ảnh đồ thị FFT ngay trước khi đóng modal FFT
@@ -5912,14 +6953,14 @@ async function checkAppVersion() {
         }
     };
 
-    // Giữ nguyên nút "📄 Xuất báo cáo" trên thanh công cụ, đồng thời hỗ trợ đồng bộ từng chức năng sang report_4.html
+    // Giữ nguyên nút "Xuất báo cáo" trên thanh công cụ, đồng thời hỗ trợ đồng bộ từng chức năng sang report.html
     function upgradeExportReportButtonsToSync() {
         const btn = document.getElementById("btnExportReport");
         if (!btn) return;
-        if (btn.textContent.trim() !== "📄 Xuất báo cáo") {
-            btn.textContent = "📄 Xuất báo cáo";
+        if (btn.textContent.trim() !== "Xuất báo cáo") {
+            btn.textContent = "Xuất báo cáo";
         }
-        btn.title = "Mở trang phiếu báo cáo thí nghiệm A4 (report_4.html)";
+        btn.title = "Mở trang phiếu báo cáo thí nghiệm A4 (report.html)";
         if (btn.dataset.exportBound !== "true") {
             btn.dataset.exportBound = "true";
             btn.removeAttribute("onclick");
@@ -5933,18 +6974,13 @@ async function checkAppVersion() {
 
     window.syncChannelModeToReport = function (isDual) {
         try {
-            const prev = readStoredReportData() || {};
-            const payload = Object.assign({}, prev, {
+            const payload = {
                 _source: "main_app",
                 _updatedAt: Date.now(),
                 syncFeature: "mode_only",
                 isDualChannel: Boolean(isDual),
                 dualSource: Boolean(isDual)
-            });
-            delete payload.cacLanDo;
-            delete payload.phoTanSo;
-            delete payload.mucCuongDoAm;
-            localStorage.setItem(EXP_STORAGE_KEY, JSON.stringify(payload));
+            };
             const bc = new BroadcastChannel("foxlab_report_sync");
             bc.postMessage({ type: "SYNC_REPORT_DATA", payload });
             bc.close();
@@ -5952,6 +6988,10 @@ async function checkAppVersion() {
     };
 
     window.syncFeatureToReport = function (featureType) {
+        if (isContinuousMode || (modeSelect && modeSelect.value === 'continuous')) {
+            return;
+        }
+        if (typeof syncExportReportButtonVisibility === "function") syncExportReportButtonVisibility();
         const isDual = (typeof getActiveChannelMode === "function") && (getActiveChannelMode() === "2");
         const prev = readStoredReportData() || {};
         const now = Date.now();
@@ -5966,13 +7006,13 @@ async function checkAppVersion() {
         });
 
         if (typeof totalTimeOnScreen === "number" && totalTimeOnScreen > 0) {
-            payload.scaleX = ((totalTimeOnScreen / 10) * 1000).toFixed(2).replace(".", ",") + " ms/ô";
+            payload.scaleX = ((totalTimeOnScreen / 10) * 1000).toFixed(2).replace(".", ",") + "ms/ô";
         }
         if (typeof currentZoomY === "number" && currentZoomY > 0) {
-            payload.scaleY = (1.0 / currentZoomY).toFixed(2).replace(".", ",") + " V/ô";
+            payload.scaleY = (1.0 / currentZoomY).toFixed(2).replace(".", ",") + "V/ô";
         }
         if (typeof sampleRate === "number" && sampleRate > 0) {
-            payload.sampleRate = Math.round(sampleRate) + " Hz";
+            payload.sampleRate = Math.round(sampleRate) + "Hz";
         }
         if (typeof channelConfig !== "undefined" && channelConfig.A) {
             const hp = channelConfig.A.filterHP ? Math.round(channelConfig.A.filterHP.frequency.value) : 45;
@@ -5981,22 +7021,112 @@ async function checkAppVersion() {
             payload.filterBand = `${hp} – ${lp} Hz`;
         }
 
+        // Bảo toàn dữ liệu Phần IV cũ nếu đang đồng bộ các phần khác
+        if (featureType !== "db") {
+            const savedDb = Array.isArray(prev.mucCuongDoAm) && prev.mucCuongDoAm.length > 0
+                ? prev.mucCuongDoAm
+                : (Array.isArray(prev.mucCuongDoAm1) && prev.mucCuongDoAm1.length > 0 ? prev.mucCuongDoAm1 : null);
+            if (savedDb) payload.mucCuongDoAm1 = savedDb;
+        } else {
+            delete payload.mucCuongDoAm1;
+        }
+
         // Xóa dữ liệu của các chức năng khác trong gói đồng bộ tức thời để chỉ đồng bộ đúng chức năng được chọn
         delete payload.cacLanDo;
+        delete payload.doThiLienQuan;
         delete payload.phoTanSo;
         delete payload.mucCuongDoAm;
         delete payload.anhDoThiBase64;
+        delete payload.anhDoThiLienQuanBase64;
         delete payload.anhPhoBase64;
         delete payload.anhDbBase64;
 
-        if (featureType === "osc" || featureType === "kinematics") {
-            const targetCanvas = (featureType === "kinematics")
-                ? document.getElementById("kinematicsCanvas")
-                : document.getElementById("oscilloscope");
-            let snapImg = null;
-            if (targetCanvas && targetCanvas.width > 0) {
-                try { snapImg = targetCanvas.toDataURL("image/png"); } catch (e) {}
+        const captureCompactCanvasBase64 = (canvasEl, maxW = 860) => {
+            if (!canvasEl || !(canvasEl.width > 0) || !(canvasEl.height > 0)) return null;
+            try {
+                const scale = canvasEl.width > maxW ? (maxW / canvasEl.width) : 1;
+                const off = document.createElement("canvas");
+                off.width = Math.max(1, Math.round(canvasEl.width * scale));
+                off.height = Math.max(1, Math.round(canvasEl.height * scale));
+                const octx = off.getContext("2d");
+                octx.fillStyle = "#ffffff";
+                octx.fillRect(0, 0, off.width, off.height);
+                octx.drawImage(canvasEl, 0, 0, off.width, off.height);
+                return off.toDataURL("image/jpeg", 0.86);
+            } catch (e) {
+                try { return canvasEl.toDataURL("image/png"); } catch (err) { return null; }
             }
+        };
+
+        if (featureType === "kinematics") {
+            const kinCanvas = document.getElementById("kinematicsCanvas");
+            const snapImg = captureCompactCanvasBase64(kinCanvas);
+
+            const fmtSci = (val, dec = 2) => {
+                const num = Number(val) || 0;
+                const absV = Math.abs(num);
+                if (absV === 0) return (0).toFixed(dec);
+                if (absV >= 10000 || absV < 0.01) {
+                    const exp = Math.floor(Math.log10(absV));
+                    return `${(num / Math.pow(10, exp)).toFixed(dec)}×10^${exp}`;
+                }
+                return absV >= 100 ? num.toFixed(1) : num.toFixed(dec);
+            };
+            const fmtPhi = (phiRad) => {
+                let p = Number(phiRad) || 0;
+                while (p > Math.PI) p -= 2 * Math.PI;
+                while (p <= -Math.PI) p += 2 * Math.PI;
+                if (Math.abs(p) < 0.02) return "";
+                return (p >= 0 ? " + " : " - ") + Math.abs(p).toFixed(2);
+            };
+            const buildKinEntry = (snapObj, chLabel, imgData) => {
+                const fVal = Number(snapObj?.fHz) || 0;
+                const ampVal = Number(snapObj?.maxU) || 0;
+                const phiVal = Number(snapObj?.phi0) || 0;
+                const wVal = 2 * Math.PI * fVal;
+                const wStr = wVal.toFixed(1);
+                return {
+                    kenh: chLabel,
+                    f_Hz: Number(fVal.toFixed(1)),
+                    ampU: Number(ampVal.toFixed(3)),
+                    phi0: Number(phiVal.toFixed(3)),
+                    eqU: `u(t) = ${fmtSci(ampVal, 2)}·cos(${wStr}·t${fmtPhi(phiVal)})`,
+                    eqV: `v(t) = ${fmtSci(wVal * ampVal, 2)}·cos(${wStr}·t${fmtPhi(phiVal + Math.PI / 2)})`,
+                    eqA: `a(t) = ${fmtSci(wVal * wVal * ampVal, 2)}·cos(${wStr}·t${fmtPhi(phiVal + Math.PI)})`,
+                    displayMode: (typeof kinDisplayMode === "string") ? kinDisplayMode : "uv",
+                    imageBase64: imgData
+                };
+            };
+
+            let snapA = (typeof kinSnapshotData !== "undefined" && kinSnapshotData) ? kinSnapshotData : null;
+            if (!snapA) {
+                let fHz = (typeof computeFrozenAutoFrequency === "function") ? computeFrozenAutoFrequency() : 0;
+                if ((!fHz || fHz <= 0) && typeof detectedFrequency === "number" && detectedFrequency > 0) fHz = detectedFrequency;
+                if (fHz > 0) {
+                    snapA = { fHz, maxU: 1.0, phi0: 0 };
+                }
+            }
+            if (!snapA || !(snapA.fHz > 0)) {
+                showExpToast("Chưa có dữ liệu đồ thị liên quan hợp lệ để đồng bộ!");
+                return;
+            }
+
+            if (isDual) {
+                const entryA = buildKinEntry(snapA, "Kênh A", snapImg);
+                let snapB = snapA.channelB || null;
+                if (!snapB) {
+                    const fB = (typeof currentCalcFreqB === "number" && currentCalcFreqB > 0) ? currentCalcFreqB : snapA.fHz;
+                    snapB = { fHz: fB, maxU: snapA.maxU, phi0: 0 };
+                }
+                const entryB = buildKinEntry(snapB, "Kênh B", null);
+                payload.doThiLienQuan = [entryA, entryB];
+            } else {
+                payload.doThiLienQuan = [buildKinEntry(snapA, "", snapImg)];
+            }
+            payload.anhDoThiLienQuanBase64 = snapImg;
+        } else if (featureType === "osc") {
+            const targetCanvas = document.getElementById("oscilloscope");
+            const snapImg = captureCompactCanvasBase64(targetCanvas);
 
             let entry = null;
             if (typeof manualPoints !== "undefined" && Array.isArray(manualPoints) && manualPoints.length === 2 &&
@@ -6019,55 +7149,111 @@ async function checkAppVersion() {
                 }
             }
             if (!entry) {
-                showExpToast("⚠️ Chưa có dữ liệu đồ thị hợp lệ để đồng bộ!");
+                showExpToast("Chưa có dữ liệu đồ thị hợp lệ để đồng bộ!");
                 return;
             }
             payload.cacLanDo = [entry];
             payload.anhDoThiBase64 = snapImg;
         } else if (featureType === "twoSource") {
-            const tsCanvas = (typeof isTwoSourceModalOpen !== "undefined" && isTwoSourceModalOpen)
+            const inTsModal = Boolean(typeof isTwoSourceModalOpen !== "undefined" && isTwoSourceModalOpen);
+            const activeTsTab = inTsModal
+                ? ((typeof tsViewMode !== "undefined" && tsViewMode === "sum") ? "sum" : "overlay")
+                : "points";
+            const tsCanvas = inTsModal
                 ? document.getElementById("twoSourceCanvas")
                 : document.getElementById("oscilloscope");
-            let snapImg = null;
-            if (tsCanvas && tsCanvas.width > 0) {
-                try { snapImg = tsCanvas.toDataURL("image/png"); } catch (e) {}
-            }
+            const snapImg = captureCompactCanvasBase64(tsCanvas);
 
-            let entryA = null, entryB = null;
-            if (typeof twoSourcePoints !== "undefined" && Array.isArray(twoSourcePoints.A) && twoSourcePoints.A.length === 2 &&
-                typeof getVisibleChannelWindow === "function" && typeof calculateFromGraphClicks === "function") {
-                const winA = getVisibleChannelWindow("A");
-                const resA = winA ? calculateFromGraphClicks(twoSourcePoints.A[0], twoSourcePoints.A[1], winA, "A") : null;
-                if (resA && resA.dt_ms > 0 && resA.T_ms > 0) {
-                    const nA = Math.max(1, Math.round(resA.dt_ms / resA.T_ms));
-                    entryA = { kenh: "Kênh A", soChuKi: nA, deltaT_ms: Number(resA.dt_ms.toFixed(2)), imageBase64: snapImg };
+            if (!inTsModal) {
+                // Đang ở màn hình đo 2 nguồn (chọn 4 mốc A1-A2, B1-B2) -> chỉ đồng bộ Phần I (Đo chu kì & tần số 2 nguồn)
+                let entryA = null, entryB = null;
+                if (typeof twoSourcePoints !== "undefined" && Array.isArray(twoSourcePoints.A) && twoSourcePoints.A.length === 2 &&
+                    typeof getVisibleChannelWindow === "function" && typeof calculateFromGraphClicks === "function") {
+                    const winA = getVisibleChannelWindow("A");
+                    const resA = winA ? calculateFromGraphClicks(twoSourcePoints.A[0], twoSourcePoints.A[1], winA, "A") : null;
+                    if (resA && resA.dt_ms > 0 && resA.T_ms > 0) {
+                        const nA = Math.max(1, Math.round(resA.dt_ms / resA.T_ms));
+                        entryA = { kenh: "Kênh A", soChuKi: nA, deltaT_ms: Number(resA.dt_ms.toFixed(2)), imageBase64: snapImg };
+                    }
                 }
-            }
-            if (typeof twoSourcePoints !== "undefined" && Array.isArray(twoSourcePoints.B) && twoSourcePoints.B.length === 2 &&
-                typeof getVisibleChannelWindow === "function" && typeof calculateFromGraphClicks === "function") {
-                const winB = getVisibleChannelWindow("B");
-                const resB = winB ? calculateFromGraphClicks(twoSourcePoints.B[0], twoSourcePoints.B[1], winB, "B") : null;
-                if (resB && resB.dt_ms > 0 && resB.T_ms > 0) {
-                    const nB = Math.max(1, Math.round(resB.dt_ms / resB.T_ms));
-                    entryB = { kenh: "Kênh B", soChuKi: nB, deltaT_ms: Number(resB.dt_ms.toFixed(2)), imageBase64: snapImg };
+                if (typeof twoSourcePoints !== "undefined" && Array.isArray(twoSourcePoints.B) && twoSourcePoints.B.length === 2 &&
+                    typeof getVisibleChannelWindow === "function" && typeof calculateFromGraphClicks === "function") {
+                    const winB = getVisibleChannelWindow("B");
+                    const resB = winB ? calculateFromGraphClicks(twoSourcePoints.B[0], twoSourcePoints.B[1], winB, "B") : null;
+                    if (resB && resB.dt_ms > 0 && resB.T_ms > 0) {
+                        const nB = Math.max(1, Math.round(resB.dt_ms / resB.T_ms));
+                        entryB = { kenh: "Kênh B", soChuKi: nB, deltaT_ms: Number(resB.dt_ms.toFixed(2)), imageBase64: snapImg };
+                    }
                 }
+                if (!entryA) {
+                    const fA = (typeof currentCalcFreqA === "number" && currentCalcFreqA > 0) ? currentCalcFreqA : (computeFrozenChannelFrequency('A') || 0);
+                    const nA = fA > 0 ? Math.max(1, Math.round((totalTimeOnScreen || 0.02) * fA)) : 1;
+                    entryA = { kenh: "Kênh A", soChuKi: nA, deltaT_ms: fA > 0 ? Number(((nA * 1000) / fA).toFixed(2)) : 0, imageBase64: snapImg };
+                }
+                if (!entryB) {
+                    const fB = (typeof currentCalcFreqB === "number" && currentCalcFreqB > 0) ? currentCalcFreqB : (computeFrozenChannelFrequency('B') || 0);
+                    const nB = fB > 0 ? Math.max(1, Math.round((totalTimeOnScreen || 0.02) * fB)) : 1;
+                    entryB = { kenh: "Kênh B", soChuKi: nB, deltaT_ms: fB > 0 ? Number(((nB * 1000) / fB).toFixed(2)) : 0, imageBase64: snapImg };
+                }
+                entryA.kenh = "Kênh A";
+                entryB.kenh = "Kênh B";
+                entryA.imageBase64 = snapImg || null;
+                entryB.imageBase64 = snapImg || null;
+                payload.syncFeature = "twoSource_points";
+                payload.cacLanDo = [entryA, entryB];
+                payload.anhDoThiBase64 = snapImg || null;
+                payload.tsViewMode = "points";
+                payload.fromTwoSourceModal = false;
+            } else {
+                // Đang mở modal "Xử lý 2 nguồn âm" -> chỉ đồng bộ đúng tab đang mở:
+                // - Tab "Ghép sóng & Độ lệch pha" (overlay) -> chỉ đồng bộ Phần II.1
+                // - Tab "Tổng sóng u = uA + uB" (sum) -> chỉ đồng bộ Phần II.2
+                const fA_val = (typeof currentCalcFreqA === "number" && currentCalcFreqA > 0) ? currentCalcFreqA : (computeFrozenChannelFrequency('A') || 0);
+                const fB_val = (typeof currentCalcFreqB === "number" && currentCalcFreqB > 0) ? currentCalcFreqB : (computeFrozenChannelFrequency('B') || 0);
+                const ampA_val = Number(currentAmpA) || 0.25;
+                const ampB_val = Number(currentAmpB) || 0.25;
+                const avgF = (fA_val > 0 && fB_val > 0) ? ((fA_val + fB_val) / 2) : (fA_val || fB_val || 0);
+                let phaseRad_val = 0;
+                const hudPhaseEl = document.getElementById("hudPhaseRad");
+                const parsedHudPhase = hudPhaseEl ? parseFloat(String(hudPhaseEl.textContent || "").replace(",", ".")) : NaN;
+                if (!isNaN(parsedHudPhase)) {
+                    phaseRad_val = parsedHudPhase;
+                } else if (channelConfig?.A?.data && channelConfig?.B?.data && typeof calculatePhaseDifference === "function") {
+                    phaseRad_val = calculatePhaseDifference(channelConfig.A.data, channelConfig.B.data, avgF, sampleRate, channelConfig.A.index, channelConfig.B.index);
+                }
+                const overlaySnap = (activeTsTab === "overlay") ? snapImg : null;
+                const sumSnap = (activeTsTab === "sum") ? snapImg : null;
+                payload.syncFeature = (activeTsTab === "sum") ? "twoSource_sum" : "twoSource_overlay";
+                payload.tsViewMode = activeTsTab;
+                payload.fromTwoSourceModal = true;
+                payload.doThiLienQuan = [
+                    {
+                        kenh: "Kênh A",
+                        f_Hz: Number(fA_val.toFixed(1)),
+                        ampU: Number(ampA_val.toFixed(2)),
+                        phi0: 0,
+                        tsViewMode: activeTsTab,
+                        overlayImageBase64: overlaySnap,
+                        sumImageBase64: sumSnap,
+                        imageBase64: snapImg || null
+                    },
+                    {
+                        kenh: "Kênh B",
+                        f_Hz: Number(fB_val.toFixed(1)),
+                        ampU: Number(ampB_val.toFixed(2)),
+                        phi0: Number(phaseRad_val.toFixed(3)),
+                        tsViewMode: activeTsTab,
+                        overlayImageBase64: overlaySnap,
+                        sumImageBase64: sumSnap,
+                        imageBase64: snapImg || null
+                    }
+                ];
+                payload.anhDoThiLienQuanBase64 = snapImg || null;
             }
-            if (!entryA) {
-                const fA = (typeof currentCalcFreqA === "number" && currentCalcFreqA > 0) ? currentCalcFreqA : 440;
-                const nA = Math.max(1, Math.round((totalTimeOnScreen || 0.02) * fA));
-                entryA = { kenh: "Kênh A", soChuKi: nA, deltaT_ms: Number(((nA * 1000) / fA).toFixed(2)), imageBase64: snapImg };
-            }
-            if (!entryB) {
-                const fB = (typeof currentCalcFreqB === "number" && currentCalcFreqB > 0) ? currentCalcFreqB : 440;
-                const nB = Math.max(1, Math.round((totalTimeOnScreen || 0.02) * fB));
-                entryB = { kenh: "Kênh B", soChuKi: nB, deltaT_ms: Number(((nB * 1000) / fB).toFixed(2)), imageBase64: snapImg };
-            }
-            payload.cacLanDo = [entryA, entryB];
-            payload.anhDoThiBase64 = snapImg;
         } else if (featureType === "fft") {
             if (typeof cacheFftSnapshotForReport === "function") cacheFftSnapshotForReport();
             if (!cachedFftSnapshot || !(cachedFftSnapshot.f0 > 0)) {
-                showExpToast("⚠️ Hãy nhấn 'Quét Họa âm' hoặc nhập f₀ trên phổ FFT trước khi đồng bộ!");
+                showExpToast("Hãy nhấn 'Quét Họa âm'hoặc nhập f₀ trên phổ FFT trước khi đồng bộ!");
                 return;
             }
             payload.phoTanSo = [{
@@ -6083,7 +7269,7 @@ async function checkAppVersion() {
             const hasDbA = (typeof dbHistoryA !== "undefined" && Array.isArray(dbHistoryA) && dbHistoryA.length > 0);
             const hasDbB = (isDual && typeof dbHistoryB !== "undefined" && Array.isArray(dbHistoryB) && dbHistoryB.length > 0);
             if (!hasDbA && !hasDbB) {
-                showExpToast("⚠️ Chưa có dữ liệu mức cường độ âm (dB) để đồng bộ!");
+                showExpToast("Chưa có dữ liệu mức cường độ âm (dB) để đồng bộ!");
                 return;
             }
             const mainCanvas = document.getElementById("oscilloscope");
@@ -6121,7 +7307,7 @@ async function checkAppVersion() {
                 if (eB) listDb.push(eB);
             }
             if (listDb.length === 0) {
-                showExpToast("⚠️ Chưa có giá trị dB hợp lệ để đồng bộ!");
+                showExpToast("Chưa có giá trị dB hợp lệ để đồng bộ!");
                 return;
             }
             payload.mucCuongDoAm = listDb;
@@ -6137,1217 +7323,153 @@ async function checkAppVersion() {
             bc.close();
         } catch (e) {}
 
-        const targetPage = window.FOX_REPORT_PAGE || "report_4.html";
-        const reportWin = window.open(targetPage, "FoxLabReportWindow");
+        const targetPage = (window.FOX_REPORT_PAGE || "./report.html") + `?mode=${isDual ? "2" : "1"}`;
+        let reportWin = null;
+        try {
+            if (window._foxReportWinRef && !window._foxReportWinRef.closed) {
+                reportWin = window._foxReportWinRef;
+                reportWin.postMessage({ type: "SYNC_REPORT_DATA", payload }, "*");
+                reportWin.focus();
+            }
+        } catch (e) { reportWin = null; }
         if (!reportWin) {
-            const link = document.createElement("a");
-            link.href = targetPage;
-            link.target = "FoxLabReportWindow";
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            reportWin = window.open(targetPage, "FoxLabReportWindow");
+            if (reportWin) {
+                window._foxReportWinRef = reportWin;
+                window._foxReportIsOpen = true;
+            } else {
+                const link = document.createElement("a");
+                link.href = targetPage;
+                link.target = "FoxLabReportWindow";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
         }
+        if (typeof syncExportReportButtonVisibility === "function") syncExportReportButtonVisibility();
 
         const labelMap = {
-            osc: "Phân tích đồ thị",
-            kinematics: "Đồ thị liên quan (u-t, v-t, a-t)",
+            osc: "Phân tích đồ thị (Phần I)",
+            kinematics: "Đồ thị liên quan u-t, v-t, a-t (Phần II)",
+            twoSource_points: "Đo chu kì & tần số 2 nguồn (Phần I)",
+            twoSource_overlay: "Ghép sóng & Độ lệch pha (Phần II.1)",
+            twoSource_sum: "Tổng sóng u = uA + uB (Phần II.2)",
             twoSource: "Xử lý 2 nguồn âm",
-            fft: "Phổ họa âm FFT",
-            db: "Mức cường độ âm (dB)"
+            fft: "Phổ họa âm FFT (Phần III)",
+            db: "Mức cường độ âm dB (Phần IV)"
         };
-        showExpToast(`✅ Đã đồng bộ [${labelMap[featureType] || featureType}] sang báo cáo!`);
+        const resolvedFeatKey = payload.syncFeature || featureType;
+        showExpToast(`Đã đồng bộ [${labelMap[resolvedFeatKey] || labelMap[featureType] || featureType}] sang báo cáo!`);
     };
 
-    window.syncReportToStandalone = function () {
-        window.navigateToStandaloneReport();
+    window.isFoxReportOpen = function () {
+        try {
+            if (window._foxReportWinRef) {
+                if (!window._foxReportWinRef.closed) return true;
+                window._foxReportWinRef = null;
+                window._foxReportIsOpen = false;
+            }
+        } catch (e) {}
+        try {
+            const isOpenFlag = localStorage.getItem("foxlab_report_open") === "1";
+            const hb = Number(localStorage.getItem("foxlab_report_heartbeat") || 0);
+            if (isOpenFlag && hb > 0 && (Date.now() - hb) < 6000) {
+                return true;
+            }
+        } catch (e) {}
+        return Boolean(window._foxReportIsOpen);
     };
 
-    window.openExpReportModal = function () {
-        window.navigateToStandaloneReport();
-    };
-
-    window.closeExpReportModal = function () {
-        const overlay = document.getElementById("expReportModalOverlay");
-        if (overlay) overlay.style.display = "none";
-        document.body.classList.remove("printing-exp-report");
+    window.syncExportReportButtonVisibility = function () {
+        const exportBtn = document.getElementById("btnExportReport");
+        if (!exportBtn) return;
+        exportBtn.style.display = window.isFoxReportOpen() ? "none" : "inline-block";
     };
 
     window.navigateToStandaloneReport = function () {
         const isDual = (typeof getActiveChannelMode === "function") && (getActiveChannelMode() === "2");
         window.syncChannelModeToReport(isDual);
-        const targetPage = window.FOX_REPORT_PAGE || "report_4.html";
+        try {
+            const raw = localStorage.getItem(EXP_STORAGE_KEY);
+            if (raw) window.name = "FOXLAB_DATA:" + raw;
+        } catch (e) {}
+        const targetPage = (window.FOX_REPORT_PAGE || "./report.html") + `?mode=${isDual ? "2" : "1"}`;
         const reportWin = window.open(targetPage, "FoxLabReportWindow");
-        if (!reportWin) {
+        if (reportWin) {
+            window._foxReportWinRef = reportWin;
+            window._foxReportIsOpen = true;
+        } else {
             window.location.href = targetPage;
         }
+        window.syncExportReportButtonVisibility();
     };
 
-    // Thu thập tự động 1 dòng số liệu & ảnh đồ thị cho mỗi lần đồng bộ từ Fox-lab
-    window.syncFoxLabToReport = function (notifyUser) {
-        let hasNewMeasurement = false;
-        const banner = document.getElementById("expReportStatusBanner");
-        const statusText = document.getElementById("expReportStatusText");
-        const setTxt = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined && val !== null) el.textContent = val; };
-
-        // 0. Nạp trạng thái hiện tại từ localStorage để không bao giờ xung đột / mất dữ liệu đã lưu bên report.html
-        const prev = readStoredReportData();
-        if (prev) {
-            if (prev.truong) setTxt("expSchoolName", prev.truong);
-            if (prev.toChuyenMon) setTxt("expDeptName", prev.toChuyenMon);
-            if (prev.nhom) setTxt("expGroupName", prev.nhom);
-            if (prev.lop) setTxt("expClassName", prev.lop);
-            if (prev.thanhVien) setTxt("expStudentNames", prev.thanhVien);
-            const notesEl = document.getElementById("expStudentNotes");
-            if (notesEl && prev.nhanXet) notesEl.innerHTML = prev.nhanXet;
-
-            if (Array.isArray(prev.cacLanDo)) expOscRows = prev.cacLanDo.slice();
-            if (Array.isArray(prev.phoTanSo)) expFftRows = prev.phoTanSo.slice();
-            if (Array.isArray(prev.mucCuongDoAm)) expDbRows = prev.mucCuongDoAm.slice();
-
-            if (prev.anhDoThiBase64 && !expLiveImages.osc) expLiveImages.osc = prev.anhDoThiBase64;
-            if (prev.anhPhoBase64 && !expLiveImages.fft) expLiveImages.fft = prev.anhPhoBase64;
-            if (prev.anhDbBase64 && !expLiveImages.db) expLiveImages.db = prev.anhDbBase64;
-
-            // Đồng bộ chính xác trạng thái "Chỉnh 1 dòng (Ghi đè)" từ report_5.html
-            const prevFlags = prev.singleRowFlags || {};
-            const isGlobalSingle = (prev.singleRowMode === true);
-            expSingleRowFlags = {
-                osc: isGlobalSingle || Boolean(prevFlags.osc),
-                fft: isGlobalSingle || Boolean(prevFlags.fft),
-                db: isGlobalSingle || Boolean(prevFlags.db)
-            };
+    function bindExportButtonOnce() {
+        upgradeExportReportButtonsToSync();
+        if (typeof window.syncExportReportButtonVisibility === "function") {
+            window.syncExportReportButtonVisibility();
         }
-
-        // 1. Cập nhật thông số kỹ thuật từ máy đo Fox-lab
-        const techMeta = {};
-        if (typeof totalTimeOnScreen === "number" && totalTimeOnScreen > 0) {
-            const msPerDiv = (totalTimeOnScreen / 10) * 1000;
-            techMeta.scaleX = msPerDiv.toFixed(2).replace(".", ",") + " ms/ô";
-            setTxt("expScaleX", techMeta.scaleX);
-        }
-        if (typeof currentZoomY === "number" && currentZoomY > 0) {
-            const vPerDiv = 1.0 / currentZoomY;
-            techMeta.scaleY = vPerDiv.toFixed(2).replace(".", ",") + " V/ô";
-            setTxt("expScaleY", techMeta.scaleY);
-        }
-        if (typeof sampleRate === "number" && sampleRate > 0) {
-            techMeta.sampleRate = Math.round(sampleRate) + " Hz";
-            setTxt("expSampleRate", techMeta.sampleRate);
-        }
-        if (typeof channelConfig !== "undefined" && channelConfig.A) {
-            const hp = channelConfig.A.filterHP ? Math.round(channelConfig.A.filterHP.frequency.value) : 45;
-            const lp = channelConfig.A.filterLP ? Math.round(channelConfig.A.filterLP.frequency.value) : 3000;
-            techMeta.filterStatus = `Thông dải (${hp} – ${lp} Hz)`;
-            techMeta.filterBand = `${hp} – ${lp} Hz`;
-            setTxt("expFilterStatus", techMeta.filterStatus);
-            setTxt("expFilterBandCell", techMeta.filterBand);
-        }
-
-        const curMode = (typeof getDisplayMode === "function") ? getDisplayMode() : "oscilloscope";
-        const chMode = (typeof getActiveChannelMode === "function") ? getActiveChannelMode() : "1";
-        const hasSignalData = (typeof channelConfig !== "undefined") &&
-            ((channelConfig.A && channelConfig.A.index > 256) || (channelConfig.B && channelConfig.B.index > 256));
-
-        // 2. Chụp ảnh canvas hiện tại (ưu tiên modal đang mở, sau đó tới canvas chính)
-        let activeOscSnap = null;
-        let activeDbSnap = null;
-        const activeCanvasEl = (typeof isTwoSourceModalOpen !== "undefined" && isTwoSourceModalOpen)
-            ? document.getElementById("twoSourceCanvas")
-            : ((typeof isKinematicsModalOpen !== "undefined" && isKinematicsModalOpen)
-                ? document.getElementById("kinematicsCanvas")
-                : document.getElementById("oscilloscope"));
-
-        if (activeCanvasEl && activeCanvasEl.width > 0 && (hasSignalData || (typeof dbHistoryA !== "undefined" && dbHistoryA.length > 0))) {
-            try {
-                const snapDataUrl = activeCanvasEl.toDataURL("image/png");
-                if (curMode === "dbMeter") {
-                    activeDbSnap = snapDataUrl;
-                    expLiveImages.db = snapDataUrl;
-                } else {
-                    activeOscSnap = snapDataUrl;
-                    expLiveImages.osc = snapDataUrl;
-                }
-            } catch (e) {}
-        }
-
-        // 3. Thu thập 1 dòng số liệu Dao động kí kèm ảnh đồ thị của lần đo đó
-        let singleOscEntry = null;
-        if (curMode === "oscilloscope") {
-            if (typeof manualPoints !== "undefined" && Array.isArray(manualPoints) && manualPoints.length === 2 &&
-                typeof getVisibleChannelAWindow === "function" && typeof calculateFromGraphClicks === "function") {
-                const winInfo = getVisibleChannelAWindow();
-                if (winInfo) {
-                    const res = calculateFromGraphClicks(manualPoints[0], manualPoints[1], winInfo);
-                    if (res && res.dt_ms > 0 && res.T_ms > 0) {
-                        const estCycles = Math.max(1, Math.round(res.dt_ms / res.T_ms));
-                        singleOscEntry = { soChuKi: estCycles, deltaT_ms: Number(res.dt_ms.toFixed(2)), img: activeOscSnap };
-                    }
-                }
-            } else if (typeof twoSourcePoints !== "undefined" && Array.isArray(twoSourcePoints.A) && twoSourcePoints.A.length === 2 &&
-                typeof getVisibleChannelWindow === "function" && typeof calculateFromGraphClicks === "function") {
-                const winA = getVisibleChannelWindow("A");
-                if (winA) {
-                    const resA = calculateFromGraphClicks(twoSourcePoints.A[0], twoSourcePoints.A[1], winA, "A");
-                    if (resA && resA.dt_ms > 0 && resA.T_ms > 0) {
-                        const estCycles = Math.max(1, Math.round(resA.dt_ms / resA.T_ms));
-                        singleOscEntry = { soChuKi: estCycles, deltaT_ms: Number(resA.dt_ms.toFixed(2)), img: activeOscSnap };
-                    }
-                }
-            }
-
-            let liveFreq = (typeof detectedFrequency === "number" && detectedFrequency > 0)
-                ? detectedFrequency
-                : ((typeof lockedFrequency === "number" && lockedFrequency > 0 && lockedFrequency !== 440) ? lockedFrequency : 0);
-
-            if (liveFreq <= 0 && hasSignalData && typeof computeFrozenAutoFrequency === "function") {
-                const frozenF = computeFrozenAutoFrequency();
-                if (frozenF > 0) liveFreq = frozenF;
-            }
-
-            if (liveFreq > 0) {
-                techMeta.filterFreq = `${liveFreq.toFixed(1).replace(".", ",")} Hz (ổn định)`;
-                techMeta.nguonAm = `Nguồn âm đo trực tiếp (~${liveFreq.toFixed(1)} Hz)`;
-                setTxt("expFilterFreqCell", techMeta.filterFreq);
-                setTxt("expSoundSource", techMeta.nguonAm);
-
-                if (!singleOscEntry) {
-                    const T_ms = 1000 / liveFreq;
-                    const N = Math.max(1, Math.round(totalTimeOnScreen * liveFreq));
-                    singleOscEntry = { soChuKi: N, deltaT_ms: Number((N * T_ms).toFixed(2)), img: activeOscSnap };
-                }
-            }
-
-            if (singleOscEntry) {
-                expOscRows = applySingleRowSync(expOscRows, singleOscEntry, expSingleRowFlags.osc, isSampleOscRows);
-                window._expOscSyncCount = (Number(prev?.oscSyncCount) || 0) + 1;
-                hasNewMeasurement = true;
-            }
-        }
-
-        // 4. Thu thập 1 dòng dữ liệu Phổ tần số FFT kèm ảnh phổ
-        if (typeof fftLastAnalysis !== "undefined" && fftLastAnalysis && !fftLastAnalysis.isEmptySignal) {
-            cacheFftSnapshotForReport();
-        }
-        const fftOverlay = document.getElementById("fftModalOverlay");
-        const isFftModalVisible = fftOverlay && fftOverlay.style.display === "flex";
-        if (cachedFftSnapshot && cachedFftSnapshot.f0 > 0 && (!cachedFftSnapshot.synced || isFftModalVisible)) {
-            const sourceLabel = (document.getElementById("expSoundSource")?.textContent?.trim())
-                || techMeta.nguonAm
-                || prev?.nguonAm
-                || `Nguồn âm f₀ ≈ ${cachedFftSnapshot.f0.toFixed(1)} Hz`;
-            const singleFftEntry = {
-                nguon: sourceLabel,
-                f0: cachedFftSnapshot.f0.toFixed(1).replace(".", ","),
-                hoaAm: cachedFftSnapshot.harms,
-                dacDiem: cachedFftSnapshot.dacDiem,
-                img: cachedFftSnapshot.img || null
-            };
-            expFftRows = applySingleRowSync(expFftRows, singleFftEntry, expSingleRowFlags.fft, isSampleFftRows);
-            if (cachedFftSnapshot.img) expLiveImages.fft = cachedFftSnapshot.img;
-            cachedFftSnapshot.synced = true;
-            window._expFftSyncCount = (Number(prev?.fftSyncCount) || 0) + 1;
-            hasNewMeasurement = true;
-        }
-
-        // 5. Thu thập dữ liệu Mức cường độ âm (dB) cho Kênh A (và Kênh B nếu đo 2 kênh) kèm ảnh biểu đồ cột
-        const hasDbA = (typeof dbHistoryA !== "undefined" && Array.isArray(dbHistoryA) && dbHistoryA.length > 0);
-        const hasDbB = (chMode === "2" && typeof dbHistoryB !== "undefined" && Array.isArray(dbHistoryB) && dbHistoryB.length > 0);
-        if (hasDbA || hasDbB) {
-            const dbSig = `${dbStartTime || 0}_${hasDbA ? dbHistoryA.length : 0}_${hasDbB ? dbHistoryB.length : 0}`;
-            if (curMode === "dbMeter" || dbSig !== lastSyncedDbSignature) {
-                const buildDbEntry = (histArr, chTag) => {
-                    const vals = histArr.map(item => typeof item === "number" ? item : (item.db || item.val || 0)).filter(v => v > 0);
-                    if (vals.length === 0) return null;
-                    const lMin = Math.min(...vals);
-                    const lMax = Math.max(...vals);
-                    const lAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
-                    let rEst = 1.0;
-                    if (typeof sourceRefState !== "undefined" && sourceRefState && sourceRefState.r0 > 0 && sourceRefState.L0 > 0) {
-                        rEst = Number((sourceRefState.r0 * Math.pow(10, (sourceRefState.L0 - lAvg) / 20)).toFixed(2));
-                    }
-                    const nextIdx = (isSampleDbRows(expDbRows) || expSingleRowFlags.db) ? 1 : (expDbRows.length + 1);
-                    const posLabel = chTag ? `Điểm ${nextIdx} (${chTag})` : `Điểm ${nextIdx}`;
-                    return {
-                        viTri: posLabel,
-                        r: rEst,
-                        lMin: Number(lMin.toFixed(1)),
-                        lMax: Number(lMax.toFixed(1)),
-                        lAvg: Number(lAvg.toFixed(1)),
-                        img: activeDbSnap
-                    };
-                };
-
-                let addedAnyDb = false;
-                if (hasDbA) {
-                    const entryA = buildDbEntry(dbHistoryA, chMode === "2" ? "Kênh A" : "");
-                    if (entryA) {
-                        expDbRows = applySingleRowSync(expDbRows, entryA, expSingleRowFlags.db, isSampleDbRows);
-                        addedAnyDb = true;
-                    }
-                }
-                if (hasDbB) {
-                    const entryB = buildDbEntry(dbHistoryB, "Kênh B");
-                    if (entryB) {
-                        expDbRows = applySingleRowSync(expDbRows, entryB, expSingleRowFlags.db, isSampleDbRows);
-                        addedAnyDb = true;
-                    }
-                }
-                if (addedAnyDb) {
-                    lastSyncedDbSignature = dbSig;
-                    window._expDbSyncCount = (Number(prev?.dbSyncCount) || 0) + 1;
-                    hasNewMeasurement = true;
-                }
-            }
-        }
-
-        window._expLatestTechMeta = techMeta;
-
-        const hasAnyLiveData = hasNewMeasurement || Boolean(prev && prev.isLiveMeasurement);
-        if (hasAnyLiveData) {
-            if (banner) banner.classList.add("live-mode");
-            if (statusText) {
-                statusText.innerHTML = "<strong>✅ Đã đồng bộ số liệu &amp; đồ thị từ máy đo Fox-lab!</strong> Mỗi lần đồng bộ thêm 1 dòng dữ liệu (hoặc cập nhật 1 dòng mới nhất nếu bảng chỉ có 1 dòng).";
-            }
-            renderExpOscTable();
-            renderExpFftTable();
-            renderExpDbTable();
-            redrawAllExpCanvases();
-            saveExpReportToStorage(true);
-            if (notifyUser && hasNewMeasurement) showExpToast("Đã đồng bộ 1 dòng dữ liệu mới từ Fox-lab!");
-        } else {
-            if (banner) banner.classList.remove("live-mode");
-            if (statusText) {
-                statusText.innerHTML = "<strong>Chế độ xem trước (Dữ liệu mẫu):</strong> Chưa có phép đo đang chạy trên máy đo. Hãy đo sóng trên Fox-lab rồi bấm <strong>Đồng bộ báo cáo</strong>.";
-            }
-            if (prev) {
-                applyExpIncomingData(prev);
-            } else {
-                loadExpSampleAll(false);
-            }
-        }
-
-        return hasNewMeasurement;
-    };
-
-    function saveExpReportToStorage(isLiveMeasurement) {
-        try {
-            const prev = readStoredReportData() || {};
-            const meta = window._expLatestTechMeta || {};
-            const getTxt = (id, fallback = "") => {
-                const el = document.getElementById(id);
-                if (el) {
-                    const txt = el.textContent.trim();
-                    if (txt) return txt;
-                }
-                return fallback;
-            };
-            const notesEl = document.getElementById("expStudentNotes");
-
-            const payload = {
-                isLiveMeasurement: Boolean(isLiveMeasurement),
-                syncedAt: new Date().toISOString(),
-                oscSyncCount: window._expOscSyncCount || prev.oscSyncCount || expOscRows.length,
-                fftSyncCount: window._expFftSyncCount || prev.fftSyncCount || expFftRows.length,
-                dbSyncCount: window._expDbSyncCount || prev.dbSyncCount || expDbRows.length,
-                singleRowFlags: expSingleRowFlags,
-                singleRowMode: Boolean(expSingleRowFlags.osc && expSingleRowFlags.fft && expSingleRowFlags.db),
-                truong: getTxt("expSchoolName", prev.truong || ""),
-                toChuyenMon: getTxt("expDeptName", prev.toChuyenMon || ""),
-                tenThiNghiem: getTxt("expReportTitle", prev.tenThiNghiem || EXP_DEFAULT_TITLE),
-                tieuDePhu: getTxt("expReportSubtitle", prev.tieuDePhu || ""),
-                nguonAm: getTxt("expSoundSource", meta.nguonAm || prev.nguonAm || ""),
-                nhom: getTxt("expGroupName", prev.nhom || ""),
-                lop: getTxt("expClassName", prev.lop || ""),
-                thanhVien: getTxt("expStudentNames", prev.thanhVien || ""),
-                scaleX: getTxt("expScaleX", meta.scaleX || prev.scaleX || ""),
-                scaleY: getTxt("expScaleY", meta.scaleY || prev.scaleY || ""),
-                sampleRate: getTxt("expSampleRate", meta.sampleRate || prev.sampleRate || ""),
-                filterStatus: getTxt("expFilterStatus", meta.filterStatus || prev.filterStatus || ""),
-                filterBand: getTxt("expFilterBandCell", meta.filterBand || prev.filterBand || "45 – 3000 Hz"),
-                filterFreq: getTxt("expFilterFreqCell", meta.filterFreq || prev.filterFreq || "440,1 Hz (ổn định)"),
-                nhanXet: notesEl ? notesEl.innerHTML : (prev.nhanXet || ""),
-                cacLanDo: expOscRows,
-                phoTanSo: expFftRows,
-                mucCuongDoAm: expDbRows,
-                anhDoThiBase64: expLiveImages.osc || prev.anhDoThiBase64 || null,
-                anhPhoBase64: expLiveImages.fft || prev.anhPhoBase64 || null,
-                anhDbBase64: expLiveImages.db || prev.anhDbBase64 || null
-            };
-            localStorage.setItem(EXP_STORAGE_KEY, JSON.stringify(payload));
-            return payload;
-        } catch (e) {
-            return null;
-        }
+        const btn = document.getElementById("btnExportReport");
+        return Boolean(btn && btn.dataset.exportBound === "true");
     }
 
-    function applyExpIncomingData(data) {
-        if (!data || typeof data !== "object") return;
-        const setTxt = (id, val) => { const el = document.getElementById(id); if (el && val) el.textContent = val; };
-        setTxt("expSchoolName", data.truong);
-        setTxt("expDeptName", data.toChuyenMon);
-        setTxt("expReportTitle", data.tenThiNghiem);
-        setTxt("expReportSubtitle", data.tieuDePhu);
-        setTxt("expSoundSource", data.nguonAm);
-        setTxt("expGroupName", data.nhom);
-        setTxt("expClassName", data.lop);
-        setTxt("expStudentNames", data.thanhVien);
-        setTxt("expScaleX", data.scaleX);
-        setTxt("expScaleY", data.scaleY);
-        setTxt("expSampleRate", data.sampleRate);
-        setTxt("expFilterStatus", data.filterStatus);
-        const notesEl = document.getElementById("expStudentNotes");
-        if (notesEl && data.nhanXet) notesEl.innerHTML = data.nhanXet;
-        if (Array.isArray(data.cacLanDo)) expOscRows = data.cacLanDo.slice();
-        if (Array.isArray(data.phoTanSo)) expFftRows = data.phoTanSo.slice();
-        if (Array.isArray(data.mucCuongDoAm)) expDbRows = data.mucCuongDoAm.slice();
-        if (data.singleRowFlags) {
-            expSingleRowFlags = Object.assign({ osc: false, fft: false, db: false }, data.singleRowFlags);
-        }
-        expLiveImages.osc = data.anhDoThiBase64 || null;
-        expLiveImages.fft = data.anhPhoBase64 || null;
-        expLiveImages.db = data.anhDbBase64 || null;
+    try {
+        const reportPresenceBc = new BroadcastChannel("foxlab_report_sync");
+        reportPresenceBc.onmessage = (ev) => {
+            const msg = ev && ev.data;
+            if (!msg) return;
+            if (msg.type === "REPORT_READY") {
+                window._foxReportIsOpen = true;
+                if (typeof window.syncExportReportButtonVisibility === "function") window.syncExportReportButtonVisibility();
+            } else if (msg.type === "REPORT_CLOSED") {
+                window._foxReportIsOpen = false;
+                window._foxReportWinRef = null;
+                if (typeof window.syncExportReportButtonVisibility === "function") window.syncExportReportButtonVisibility();
+            }
+        };
+    } catch (e) {}
 
-        renderExpOscTable();
-        renderExpFftTable();
-        renderExpDbTable();
-        redrawAllExpCanvases();
-    }
-
-    // Lắng nghe thay đổi từ tab report.html (khi người dùng xóa/chỉnh sửa bảng về còn 1 dòng bên file report)
-    window.addEventListener("storage", (e) => {
-        if (e.key === EXP_STORAGE_KEY && e.newValue) {
-            try {
-                const updated = JSON.parse(e.newValue);
-                applyExpIncomingData(updated);
-            } catch (err) {}
+    window.addEventListener("message", (ev) => {
+        const msg = ev && ev.data;
+        if (!msg) return;
+        if (msg.type === "REPORT_READY") {
+            window._foxReportIsOpen = true;
+            if (typeof window.syncExportReportButtonVisibility === "function") window.syncExportReportButtonVisibility();
+        } else if (msg.type === "REPORT_CLOSED") {
+            window._foxReportIsOpen = false;
+            window._foxReportWinRef = null;
+            if (typeof window.syncExportReportButtonVisibility === "function") window.syncExportReportButtonVisibility();
         }
     });
 
-    window.applyExpPreset = function (mode) {
-        document.querySelectorAll(".exp-rep-preset").forEach(b => b.classList.remove("active"));
-        const activeBtn = document.getElementById(`expPreset-${mode}`);
-        if (activeBtn) activeBtn.classList.add("active");
-
-        const parts = ["1", "2", "3", "4"];
-        const titleEl = document.getElementById("expReportTitle");
-        if (mode === "all") {
-            parts.forEach(p => { const c = document.getElementById(`expChk-part${p}`); if (c) c.checked = true; });
-            const c5 = document.getElementById("expChk-part5"); if (c5) c5.checked = true;
-            if (titleEl) titleEl.textContent = EXP_DEFAULT_TITLE;
-        } else {
-            const selected = String(mode).split(",");
-            parts.forEach(p => {
-                const c = document.getElementById(`expChk-part${p}`);
-                if (c) c.checked = selected.includes(p);
-            });
-            const c5 = document.getElementById("expChk-part5"); if (c5) c5.checked = true;
-            if (selected.length === 1 && titleEl) {
-                const sec = document.getElementById(`expPart${selected[0]}`);
-                if (sec && sec.dataset.title) titleEl.textContent = sec.dataset.title;
+    window.addEventListener("storage", (ev) => {
+        if (!ev || ev.key === "foxlab_report_open" || ev.key === "foxlab_report_heartbeat") {
+            if (ev && ev.key === "foxlab_report_open" && ev.newValue !== "1") {
+                window._foxReportIsOpen = false;
+                window._foxReportWinRef = null;
             }
+            if (typeof window.syncExportReportButtonVisibility === "function") window.syncExportReportButtonVisibility();
         }
-        syncExpCheckboxes();
-    };
-
-    window.toggleExpTbDropdown = function (dropdownId, event) {
-        if (event) event.stopPropagation();
-        document.querySelectorAll(".exp-tb-dropdown").forEach(el => {
-            if (el.id !== dropdownId) el.classList.remove("open");
-        });
-        const target = document.getElementById(dropdownId);
-        if (target) target.classList.toggle("open");
-    };
-
-    document.addEventListener("click", () => {
-        document.querySelectorAll(".exp-tb-dropdown").forEach(el => el.classList.remove("open"));
     });
 
-    window.syncExpCheckboxes = function () {
-        let count = 0;
-        const checkedParts = [];
-        ["1", "2", "3", "4", "5"].forEach(num => {
-            const chk = document.getElementById(`expChk-part${num}`);
-            const el = document.getElementById(`expPart${num}`);
-            if (chk && el) {
-                el.classList.toggle("hidden-part", !chk.checked);
-                if (chk.checked) {
-                    count++;
-                    if (num !== "5") checkedParts.push(`expPart${num}`);
-                }
-            }
-        });
-        const badge = document.getElementById("expSelectedCountBadge");
-        if (badge) badge.textContent = `(${count})`;
-
-        const titleEl = document.getElementById("expReportTitle");
-        if (titleEl && typeof EXP_DEFAULT_TITLE !== "undefined") {
-            if (checkedParts.length === 1) {
-                const sec = document.getElementById(checkedParts[0]);
-                if (sec && sec.dataset.title) titleEl.textContent = sec.dataset.title;
-            } else {
-                titleEl.textContent = EXP_DEFAULT_TITLE;
-            }
+    setInterval(() => {
+        if (typeof window.syncExportReportButtonVisibility === "function") {
+            window.syncExportReportButtonVisibility();
         }
-    };
-
-    window.exportSelectedExpToPDF = function () {
-        document.querySelectorAll(".exp-tb-dropdown").forEach(el => el.classList.remove("open"));
-        const sheet = document.getElementById("expReportSheet");
-        if (!sheet) return;
-        const groupSlug = (document.getElementById("expGroupName")?.textContent || "Nhom01").trim().replace(/\s+/g, "_");
-        const fileName = `FoxLab_BaoCao_${groupSlug}.pdf`;
-
-        if (typeof html2pdf === "undefined") {
-            showExpToast("⚠️ Chưa tải được thư viện xuất PDF, vui lòng kiểm tra kết nối mạng!");
-            return;
-        }
-        showExpToast("⏳ Đang tạo file PDF, vui lòng đợi...");
-        sheet.classList.add("exp-exporting-pdf");
-
-        const opt = {
-            margin: [8, 8, 8, 8],
-            filename: fileName,
-            image: { type: "jpeg", quality: 0.96 },
-            html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", scrollY: 0 },
-            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-            pagebreak: { mode: ["avoid-all", "css", "legacy"] }
-        };
-        html2pdf().set(opt).from(sheet).save().then(() => {
-            sheet.classList.remove("exp-exporting-pdf");
-            showExpToast(`✅ Đã tải xuống file PDF: ${fileName}`);
-        }).catch(() => {
-            sheet.classList.remove("exp-exporting-pdf");
-            showExpToast("❌ Có lỗi xảy ra khi xuất PDF!");
-        });
-    };
-
-    window.exportSingleExpPartToPDF = function (partId, fileTag) {
-        const allParts = ["expPart1", "expPart2", "expPart3", "expPart4"];
-        const prevStates = {};
-        const titleEl = document.getElementById("expReportTitle");
-        const prevTitle = titleEl ? titleEl.textContent : EXP_DEFAULT_TITLE;
-
-        allParts.forEach(id => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            prevStates[id] = el.classList.contains("hidden-part");
-            if (id === partId) {
-                el.classList.remove("hidden-part", "temp-print-hide");
-                if (el.dataset.title && titleEl) titleEl.textContent = el.dataset.title;
-            } else {
-                el.classList.add("temp-print-hide");
-            }
-        });
-        const part5 = document.getElementById("expPart5");
-        const prevPart5 = part5 ? part5.classList.contains("hidden-part") : false;
-        if (part5) part5.classList.remove("hidden-part", "temp-print-hide");
-
-        const sheet = document.getElementById("expReportSheet");
-        if (!sheet) return;
-        sheet.classList.add("exp-exporting-pdf");
-        showExpToast(`⏳ Đang tạo PDF ${fileTag}...`);
-
-        const opt = {
-            margin: [8, 8, 8, 8],
-            filename: `FoxLab_${fileTag}.pdf`,
-            image: { type: "jpeg", quality: 0.96 },
-            html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", scrollY: 0 },
-            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
-        };
-        html2pdf().set(opt).from(sheet).save().then(() => {
-            sheet.classList.remove("exp-exporting-pdf");
-            allParts.forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.classList.remove("temp-print-hide");
-                el.classList.toggle("hidden-part", prevStates[id]);
-            });
-            if (part5) part5.classList.toggle("hidden-part", prevPart5);
-            if (titleEl) titleEl.textContent = prevTitle;
-            showExpToast(`✅ Đã tải PDF: FoxLab_${fileTag}.pdf`);
-        }).catch(() => {
-            sheet.classList.remove("exp-exporting-pdf");
-        });
-    };
-
-    window.exportSelectedExpToExcelCSV = function () {
-        document.querySelectorAll(".exp-tb-dropdown").forEach(el => el.classList.remove("open"));
-        const rows = [
-            ["BÁO CÁO KẾT QUẢ THÍ NGHIỆM SÓNG ÂM - Fox-lab"],
-            ["Nhóm", document.getElementById("expGroupName")?.textContent?.trim() || "", "Lớp", document.getElementById("expClassName")?.textContent?.trim() || ""],
-            []
-        ];
-        if (document.getElementById("expChk-part1")?.checked) {
-            rows.push(["PHẦN I: DAO ĐỘNG KÍ (T, f)"], ["Lần đo", "Số chu kì N", "Δt (ms)", "Chu kì T (ms)", "Tần số f (Hz)"]);
-            expOscRows.forEach((r, i) => {
-                const T = r.deltaT_ms / (r.soChuKi || 1);
-                const f = T > 0 ? 1000 / T : 0;
-                rows.push([`Lần ${i + 1}`, r.soChuKi, r.deltaT_ms.toFixed(2), T.toFixed(2), f.toFixed(1)]);
-            });
-            rows.push([]);
-        }
-        if (document.getElementById("expChk-part2")?.checked) {
-            rows.push(["PHẦN II: PHỔ TẦN SỐ (FFT)"], ["Nguồn âm", "f0 (Hz)", "Họa âm", "Đặc điểm"]);
-            expFftRows.forEach(r => rows.push([r.nguon, r.f0, r.hoaAm, r.dacDiem]));
-            rows.push([]);
-        }
-        if (document.getElementById("expChk-part3")?.checked) {
-            rows.push(["PHẦN III: MỨC CƯỜNG ĐỘ ÂM (dB)"], ["Vị trí", "Khoảng cách r (m)", "L_min (dB)", "L_max (dB)", "L_TB (dB)"]);
-            expDbRows.forEach(r => rows.push([r.viTri, r.r, r.lMin, r.lMax, r.lAvg]));
-            rows.push([]);
-        }
-        if (document.getElementById("expChk-part4")?.checked) {
-            rows.push(["PHẦN IV: BỘ LỌC SỐ"], ["Trạng thái bộ lọc", document.getElementById("expFilterStatus")?.textContent?.trim() || ""]);
-            rows.push([]);
-        }
-        downloadExpCSV(rows, "FoxLab_BaoCao_DaChon.csv");
-    };
-
-    function triggerCleanA4Print(onAfterPrint) {
-        document.body.classList.add("printing-exp-report");
-        let restored = false;
-        const cleanup = () => {
-            if (restored) return;
-            restored = true;
-            document.body.classList.remove("printing-exp-report");
-            window.removeEventListener("afterprint", cleanup);
-            if (typeof onAfterPrint === "function") onAfterPrint();
-        };
-        window.addEventListener("afterprint", cleanup);
-        setTimeout(() => {
-            window.print();
-            setTimeout(cleanup, 600);
-        }, 80);
-    }
-
-    window.printCurrentExpReport = function () {
-        triggerCleanA4Print();
-    };
-
-    window.printSingleExpPart = function (partId) {
-        const allParts = ["expPart1", "expPart2", "expPart3", "expPart4"];
-        const prevStates = {};
-        const titleEl = document.getElementById("expReportTitle");
-        const prevTitle = titleEl ? titleEl.textContent : EXP_DEFAULT_TITLE;
-
-        allParts.forEach(id => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            prevStates[id] = el.classList.contains("hidden-part");
-            if (id === partId) {
-                el.classList.remove("hidden-part", "temp-print-hide");
-                if (el.dataset.title && titleEl) {
-                    titleEl.textContent = el.dataset.title;
-                }
-            } else {
-                el.classList.add("temp-print-hide");
-            }
-        });
-
-        const part5 = document.getElementById("expPart5");
-        const prevPart5 = part5 ? part5.classList.contains("hidden-part") : false;
-        if (part5) part5.classList.remove("hidden-part", "temp-print-hide");
-
-        triggerCleanA4Print(() => {
-            allParts.forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.classList.remove("temp-print-hide");
-                el.classList.toggle("hidden-part", prevStates[id]);
-            });
-            if (part5) part5.classList.toggle("hidden-part", prevPart5);
-            if (titleEl) titleEl.textContent = prevTitle;
-        });
-    };
-
-    window.exportExpPartAsImage = function (partId, fileTag) {
-        const section = document.getElementById(partId);
-        if (!section) return;
-
-        const clone = section.cloneNode(true);
-        clone.querySelectorAll(".no-print").forEach(el => el.remove());
-
-        const origCanvases = section.querySelectorAll("canvas");
-        const cloneCanvases = clone.querySelectorAll("canvas");
-        origCanvases.forEach((origC, idx) => {
-            if (cloneCanvases[idx]) {
-                const img = document.createElement("img");
-                img.src = origC.toDataURL("image/png");
-                img.style.width = (origC.offsetWidth || 680) + "px";
-                img.style.maxWidth = "100%";
-                img.style.height = "auto";
-                img.style.display = "block";
-                img.style.margin = "0 auto";
-                cloneCanvases[idx].parentNode.replaceChild(img, cloneCanvases[idx]);
-            }
-        });
-
-        const rect = section.getBoundingClientRect();
-        const width = Math.ceil(rect.width) || 740;
-        const height = Math.ceil(rect.height) + 28;
-
-        const scopedStyle = `
-            * { box-sizing: border-box; }
-            .overline { text-decoration: overline; }
-            .exp-part-title { font-size: 12pt; font-weight: bold; text-transform: uppercase; color: #0f172a; background: #f1f5f9; border-left: 4px solid #0f172a; padding: 5px 8px; margin-bottom: 8px; }
-            .exp-sub-heading { font-size: 11.8pt; font-weight: bold; margin: 9px 0 5px; color: #1e293b; }
-            .exp-graph-box { border: 1px solid #334155; padding: 7px; text-align: center; background: #ffffff; margin-bottom: 10px; }
-            .exp-graph-caption { font-size: 10.8pt; font-style: italic; margin-top: 5px; color: #1e293b; }
-            table.exp-data-table { width: 100%; border-collapse: collapse; margin-bottom: 9px; font-size: 11pt; }
-            table.exp-data-table th, table.exp-data-table td { border: 1px solid #0f172a; padding: 4px 6px; text-align: center; vertical-align: middle; }
-            table.exp-data-table th { background-color: #f1f5f9; font-weight: bold; }
-            table.exp-data-table tr.summary-row td { background-color: #f8fafc; font-weight: bold; }
-            .exp-result-box { border: 1px solid #0f172a; background: #f8fafc; padding: 7px 11px; margin-bottom: 10px; font-size: 11.5pt; }
-        `;
-        const groupName = document.getElementById("expGroupName")?.textContent?.trim() || "Nhóm 01";
-        const className = document.getElementById("expClassName")?.textContent?.trim() || "11";
-
-        const wrapperHtml = `
-            <div xmlns="http://www.w3.org/1999/xhtml" style="background:#ffffff; padding:12px 16px; font-family:'Times New Roman', serif; color:#0f172a;">
-              <style>${scopedStyle}</style>
-              <div style="display:flex; justify-content:space-between; font-size:11pt; border-bottom:1px solid #94a3b8; padding-bottom:4px; margin-bottom:6px;">
-                <span><strong>Fox-lab</strong> | ${groupName} – Lớp ${className}</span>
-                <span>Thời gian: ${new Date().toLocaleString("vi-VN")}</span>
-              </div>
-              ${clone.outerHTML}
-            </div>
-        `;
-
-        const svg = `
-            <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height + 36}">
-              <foreignObject width="100%" height="100%">
-                ${wrapperHtml}
-              </foreignObject>
-            </svg>
-        `;
-
-        const svgBlob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-        const url = URL.createObjectURL(svgBlob);
-        const img = new Image();
-
-        img.onload = () => {
-            const scale = 2;
-            const outCanvas = document.createElement("canvas");
-            outCanvas.width = width * scale;
-            outCanvas.height = (height + 36) * scale;
-            const ctx = outCanvas.getContext("2d");
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-            ctx.scale(scale, scale);
-            ctx.drawImage(img, 0, 0);
-            URL.revokeObjectURL(url);
-
-            try {
-                outCanvas.toBlob((blob) => {
-                    if (!blob) return;
-                    const pngUrl = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = pngUrl;
-                    a.download = `FoxLab_${fileTag}.png`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
-                    showExpToast(`Đã xuất ảnh trọn gói: FoxLab_${fileTag}.png`);
-                }, "image/png");
-            } catch (err) {
-                printSingleExpPart(partId);
-            }
-        };
-        img.onerror = () => {
-            URL.revokeObjectURL(url);
-            printSingleExpPart(partId);
-        };
-        img.src = url;
-    };
-
-    window.loadExpSampleAll = function (notifyUser) {
-        expLiveImages = { osc: null, fft: null, db: null };
-        expSingleRowFlags = { osc: false, fft: false, db: false };
-        expOscRows = [
-            { soChuKi: 5, deltaT_ms: 11.35 },
-            { soChuKi: 5, deltaT_ms: 11.38 },
-            { soChuKi: 5, deltaT_ms: 11.34 }
-        ];
-        expFftRows = [
-            { nguon: "Âm thoa chuẩn 440 Hz", f0: "440,2", hoaAm: "Chỉ có 1 đỉnh cơ bản rõ nét", dacDiem: "Sóng sin thuần khiết, âm thanh trong" },
-            { nguon: "Sáo trúc (Nốt La 4)", f0: "442,0", hoaAm: "f₀, 2f₀ (884 Hz), 3f₀ (1326 Hz)", dacDiem: "Đường sóng có các gợn hài hòa, âm êm" },
-            { nguon: "Giọng nói (Nguyên âm A)", f0: "215,5", hoaAm: "Nhiều họa âm bậc cao (431, 646, 862 Hz)", dacDiem: "Dạng sóng tuần hoàn phức tạp" }
-        ];
-        expDbRows = [
-            { viTri: "Điểm 1", r: 0.5, lMin: 74.2, lMax: 75.8, lAvg: 75.0 },
-            { viTri: "Điểm 2", r: 1.0, lMin: 68.1, lMax: 69.5, lAvg: 68.8 },
-            { viTri: "Điểm 3", r: 2.0, lMin: 62.0, lMax: 63.4, lAvg: 62.7 }
-        ];
-
-        renderExpOscTable();
-        renderExpFftTable();
-        renderExpDbTable();
-        redrawAllExpCanvases();
-        saveExpReportToStorage(false);
-        if (notifyUser) showExpToast("Đã nạp bộ dữ liệu mẫu tham khảo!");
-    };
-
-    window.redrawAllExpCanvases = function () {
-        if (expLiveImages.osc) drawExpBase64ToCanvas("expCanvasOsc", expLiveImages.osc);
-        else drawExpSampleOsc();
-
-        if (expLiveImages.fft) drawExpBase64ToCanvas("expCanvasFFT", expLiveImages.fft);
-        else drawExpSampleFFT();
-
-        if (expLiveImages.db) drawExpBase64ToCanvas("expCanvasDb", expLiveImages.db);
-        else drawExpSampleDb();
-
-        drawExpSampleFilter();
-    };
-
-    function drawExpGrid(ctx, w, h, cols, rows) {
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.lineWidth = 1;
-        for (let i = 0; i <= cols; i++) {
-            ctx.beginPath();
-            ctx.moveTo((i * w) / cols, 0);
-            ctx.lineTo((i * w) / cols, h);
-            ctx.stroke();
-        }
-        for (let j = 0; j <= rows; j++) {
-            ctx.beginPath();
-            ctx.moveTo(0, (j * h) / rows);
-            ctx.lineTo(w, (j * h) / rows);
-            ctx.stroke();
-        }
-    }
-
-    function drawExpSampleOsc() {
-        const c = document.getElementById("expCanvasOsc");
-        if (!c) return;
-        const ctx = c.getContext("2d");
-        const w = c.width, h = c.height;
-        drawExpGrid(ctx, w, h, 14, 6);
-
-        ctx.strokeStyle = "#475569";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(0, h / 2);
-        ctx.lineTo(w, h / 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        const totalMs = 28;
-        for (let x = 0; x <= w; x++) {
-            const t = ((x / w) * totalMs) / 1000;
-            const y = h / 2 - h * 0.36 * Math.sin(2 * Math.PI * 440 * t);
-            x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-
-        const x1 = (2.27 / totalMs) * w;
-        const x2 = (13.64 / totalMs) * w;
-        ctx.strokeStyle = "#dc2626";
-        ctx.setLineDash([5, 4]);
-        [x1, x2].forEach((xp, i) => {
-            ctx.beginPath();
-            ctx.moveTo(xp, 8);
-            ctx.lineTo(xp, h - 8);
-            ctx.stroke();
-            ctx.fillStyle = "#dc2626";
-            ctx.font = "bold 13px Times New Roman";
-            ctx.fillText(i === 0 ? "t₁" : "t₂", xp + 5, 20);
-        });
-        ctx.setLineDash([]);
-    }
-
-    function drawExpSampleFFT() {
-        const c = document.getElementById("expCanvasFFT");
-        if (!c) return;
-        const ctx = c.getContext("2d");
-        const w = c.width, h = c.height;
-        drawExpGrid(ctx, w, h, 12, 5);
-
-        const baseLine = h - 24;
-        ctx.strokeStyle = "#334155";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(30, baseLine);
-        ctx.lineTo(w - 15, baseLine);
-        ctx.stroke();
-
-        ctx.strokeStyle = "#1d4ed8";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let x = 30; x < w - 15; x++) {
-            const freq = ((x - 30) / (w - 45)) * 2000;
-            const p1 = 145 * Math.exp(-Math.pow((freq - 440) / 18, 2));
-            const p2 = 62 * Math.exp(-Math.pow((freq - 880) / 18, 2));
-            const p3 = 28 * Math.exp(-Math.pow((freq - 1320) / 18, 2));
-            const y = baseLine - (p1 + p2 + p3 + 4);
-            x === 30 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 12px Times New Roman";
-        const x440 = 30 + (440 / 2000) * (w - 45);
-        const x880 = 30 + (880 / 2000) * (w - 45);
-        ctx.fillText("f₀ = 440 Hz", x440 - 28, baseLine - 152);
-        ctx.fillText("2f₀ = 880 Hz", x880 - 30, baseLine - 70);
-        ctx.fillText("Tần số f (Hz)", w - 95, h - 6);
-    }
-
-    function drawExpSampleDb() {
-        const c = document.getElementById("expCanvasDb");
-        if (!c) return;
-        const ctx = c.getContext("2d");
-        const w = c.width, h = c.height;
-        drawExpGrid(ctx, w, h, 10, 5);
-
-        const steps = [
-            { label: "r = 0,5 m (75 dB)", y: h * 0.25 },
-            { label: "r = 1,0 m (68,8 dB)", y: h * 0.48 },
-            { label: "r = 2,0 m (62,7 dB)", y: h * 0.72 }
-        ];
-
-        ctx.strokeStyle = "#059669";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        for (let x = 20; x <= w - 20; x++) {
-            const ratio = x / w;
-            const baseY = ratio < 0.35 ? steps[0].y : ratio < 0.68 ? steps[1].y : steps[2].y;
-            const y = baseY + Math.sin(x * 0.35) * 4;
-            x === 20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 12px Times New Roman";
-        ctx.fillText(steps[0].label, 45, steps[0].y - 10);
-        ctx.fillText(steps[1].label, w * 0.39, steps[1].y - 10);
-        ctx.fillText(steps[2].label, w * 0.72, steps[2].y - 10);
-    }
-
-    function drawExpSampleFilter() {
-        const c = document.getElementById("expCanvasFilter");
-        if (!c) return;
-        const ctx = c.getContext("2d");
-        const w = c.width, h = c.height;
-        drawExpGrid(ctx, w, h, 14, 4);
-
-        const midX = w / 2;
-        ctx.strokeStyle = "#64748b";
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(midX, 0);
-        ctx.lineTo(midX, h);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.strokeStyle = "#dc2626";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        for (let x = 10; x < midX - 10; x++) {
-            const y = h / 2 - 48 * Math.sin(x * 0.14) - 14 * Math.sin(x * 1.15) - 8 * Math.cos(x * 2.3);
-            x === 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let x = midX + 10; x < w - 10; x++) {
-            const y = h / 2 - 48 * Math.sin(x * 0.14);
-            x === midX + 10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 12px Times New Roman";
-        ctx.fillText("Tắt lọc: Sóng bị gợn nhiễu", 18, 20);
-        ctx.fillText("Bật lọc thông dải: Sóng sin mượt", midX + 18, 20);
-    }
-
-    function drawExpBase64ToCanvas(canvasId, base64) {
-        const img = new Image();
-        img.onload = () => {
-            const c = document.getElementById(canvasId);
-            if (!c) return;
-            c.width = img.width;
-            c.height = img.height;
-            const ctx = c.getContext("2d");
-            ctx.drawImage(img, 0, 0);
-
-            const invertDark = document.getElementById("expInvertDarkToggle")?.checked;
-            if (invertDark) {
-                const imgData = ctx.getImageData(0, 0, c.width, c.height);
-                const d = imgData.data;
-                let sumLum = 0, samples = 0;
-                for (let i = 0; i < d.length; i += 64) {
-                    sumLum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                    samples++;
-                }
-                if (samples > 0 && (sumLum / samples) < 115) {
-                    for (let i = 0; i < d.length; i += 4) {
-                        const r = d[i], g = d[i + 1], b = d[i + 2];
-                        const max = Math.max(r, g, b), min = Math.min(r, g, b);
-                        const l = (max + min) / 2;
-                        const newL = 255 - l;
-                        const delta = newL - l;
-                        d[i] = Math.min(255, Math.max(0, r + delta));
-                        d[i + 1] = Math.min(255, Math.max(0, g + delta));
-                        d[i + 2] = Math.min(255, Math.max(0, b + delta));
-                    }
-                    ctx.putImageData(imgData, 0, 0);
-                }
-            }
-        };
-        img.src = base64;
-    }
-
-    window.exportSingleExpCanvas = function (canvasId, tag) {
-        const canvasEl = document.getElementById(canvasId);
-        if (!canvasEl) return;
-        const now = new Date();
-        const pad = (n) => String(n).padStart(2, "0");
-        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-        const fileName = `FoxLab_${tag}_${stamp}.png`;
-
-        canvasEl.toBlob((blob) => {
-            if (!blob) return;
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showExpToast(`Đã xuất ảnh đồ thị: ${fileName}`);
-        }, "image/png");
-    };
-
-    // --- Render Bảng Phần I ---
-    function renderExpOscTable() {
-        const tbody = document.getElementById("expOscBody");
-        if (!tbody) return;
-        tbody.innerHTML = "";
-        const listT = [], listF = [];
-
-        expOscRows.forEach((row, idx) => {
-            const N = row.soChuKi > 0 ? row.soChuKi : 1;
-            const dt = Number(row.deltaT_ms) || 0;
-            const T = dt > 0 ? dt / N : 0;
-            const f = T > 0 ? 1000 / T : 0;
-            if (T > 0) listT.push(T);
-            if (f > 0) listF.push(f);
-
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td><strong>Lần ${idx + 1}</strong></td>
-                <td contenteditable="true" onblur="updateExpOsc(${idx}, 'soChuKi', this.textContent)">${N}</td>
-                <td contenteditable="true" onblur="updateExpOsc(${idx}, 'deltaT_ms', this.textContent)">${dt.toFixed(2)}</td>
-                <td>${T > 0 ? T.toFixed(2) : "—"}</td>
-                <td>${f > 0 ? f.toFixed(1) : "—"}</td>
-                <td class="no-print"><button type="button" class="exp-row-del-btn" onclick="delExpOsc(${idx})">✕</button></td>
-            `;
-            tbody.appendChild(tr);
-        });
-
-        const stats = (arr) => {
-            if (!arr.length) return null;
-            const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
-            const err = arr.reduce((a, b) => a + Math.abs(b - mean), 0) / arr.length;
-            return { mean, err };
-        };
-        const stT = stats(listT), stF = stats(listF);
-        const setEl = (id, val, isHtml = false) => { const el = document.getElementById(id); if (el) { if (isHtml) el.innerHTML = val; else el.textContent = val; } };
-        setEl("expAvgT", stT ? stT.mean.toFixed(2) : "—");
-        setEl("expErrT", stT ? "± " + stT.err.toFixed(2) : "—");
-        setEl("expAvgF", stF ? stF.mean.toFixed(1) : "—");
-        setEl("expErrF", stF ? "± " + stF.err.toFixed(1) : "—");
-
-        setEl("expResT", stT ? `<i>T</i> = (${stT.mean.toFixed(2)} ± ${stT.err.toFixed(2)}) ms` : "<i>T</i> = (— ± —) ms", true);
-        setEl("expResF", stF ? `<i>f</i> = (${stF.mean.toFixed(1)} ± ${stF.err.toFixed(1)}) Hz` : "<i>f</i> = (— ± —) Hz", true);
-        setEl("expRelF", stF && stF.mean > 0 ? ((stF.err / stF.mean) * 100).toFixed(2) + "%" : "—");
-    }
-
-    window.updateExpOsc = function (i, k, val) {
-        const n = parseFloat(val.replace(",", ".").trim());
-        if (!isNaN(n) && n >= 0) expOscRows[i][k] = k === "soChuKi" ? Math.max(1, Math.round(n)) : n;
-        if (expOscRows.length === 1) expSingleRowFlags.osc = true;
-        renderExpOscTable();
-        saveExpReportToStorage(true);
-    };
-    window.addExpOscRow = function () {
-        expOscRows.push({ soChuKi: 5, deltaT_ms: 11.35 });
-        expSingleRowFlags.osc = false;
-        renderExpOscTable();
-        saveExpReportToStorage(true);
-    };
-    window.delExpOsc = function (i) {
-        const hadMultiple = expOscRows.length > 1;
-        expOscRows.splice(i, 1);
-        if (hadMultiple && expOscRows.length === 1) expSingleRowFlags.osc = true;
-        renderExpOscTable();
-        saveExpReportToStorage(true);
-    };
-
-    // --- Render Bảng Phần II ---
-    function renderExpFftTable() {
-        const tbody = document.getElementById("expFftBody");
-        if (!tbody) return;
-        tbody.innerHTML = "";
-        expFftRows.forEach((r, i) => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td contenteditable="true" onblur="updateExpFft(${i}, 'nguon', this.textContent)">${r.nguon}</td>
-                <td contenteditable="true" onblur="updateExpFft(${i}, 'f0', this.textContent)">${r.f0}</td>
-                <td contenteditable="true" onblur="updateExpFft(${i}, 'hoaAm', this.textContent)">${r.hoaAm}</td>
-                <td contenteditable="true" onblur="updateExpFft(${i}, 'dacDiem', this.textContent)">${r.dacDiem}</td>
-                <td class="no-print"><button type="button" class="exp-row-del-btn" onclick="delExpFft(${i})">✕</button></td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-    window.updateExpFft = function (i, k, val) {
-        expFftRows[i][k] = val.trim();
-        if (expFftRows.length === 1) expSingleRowFlags.fft = true;
-        saveExpReportToStorage(true);
-    };
-    window.addExpFftRow = function () {
-        expFftRows.push({ nguon: "Nguồn âm mới", f0: "512,0", hoaAm: "f₀, 2f₀", dacDiem: "Dao động tuần hoàn" });
-        expSingleRowFlags.fft = false;
-        renderExpFftTable();
-        saveExpReportToStorage(true);
-    };
-    window.delExpFft = function (i) {
-        const hadMultiple = expFftRows.length > 1;
-        expFftRows.splice(i, 1);
-        if (hadMultiple && expFftRows.length === 1) expSingleRowFlags.fft = true;
-        renderExpFftTable();
-        saveExpReportToStorage(true);
-    };
-
-    // --- Render Bảng Phần III ---
-    function renderExpDbTable() {
-        const tbody = document.getElementById("expDbBody");
-        if (!tbody) return;
-        tbody.innerHTML = "";
-        const baseL = expDbRows.length ? expDbRows[0].lAvg : 0;
-        expDbRows.forEach((r, i) => {
-            const diff = i === 0 ? "0,0 dB (Mốc)" : (r.lAvg - baseL).toFixed(1) + " dB";
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td contenteditable="true" onblur="updateExpDb(${i}, 'viTri', this.textContent, false)">${r.viTri}</td>
-                <td contenteditable="true" onblur="updateExpDb(${i}, 'r', this.textContent, false)">${Number(r.r).toFixed(1)}</td>
-                <td contenteditable="true" onblur="updateExpDb(${i}, 'lMin', this.textContent, false)">${Number(r.lMin).toFixed(1)}</td>
-                <td contenteditable="true" onblur="updateExpDb(${i}, 'lMax', this.textContent, false)">${Number(r.lMax).toFixed(1)}</td>
-                <td contenteditable="true" onblur="updateExpDb(${i}, 'lAvg', this.textContent, true)">${Number(r.lAvg).toFixed(1)}</td>
-                <td>${diff}</td>
-                <td class="no-print"><button type="button" class="exp-row-del-btn" onclick="delExpDb(${i})">✕</button></td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-    window.updateExpDb = function (i, k, val, rerender) {
-        if (k === "viTri") expDbRows[i][k] = val.trim();
-        else expDbRows[i][k] = parseFloat(val.replace(",", ".")) || 0;
-        if (expDbRows.length === 1) expSingleRowFlags.db = true;
-        if (rerender) renderExpDbTable();
-        saveExpReportToStorage(true);
-    };
-    window.addExpDbRow = function () {
-        expDbRows.push({ viTri: `Điểm ${expDbRows.length + 1}`, r: 3.0, lMin: 58.0, lMax: 59.5, lAvg: 58.8 });
-        expSingleRowFlags.db = false;
-        renderExpDbTable();
-        saveExpReportToStorage(true);
-    };
-    window.delExpDb = function (i) {
-        const hadMultiple = expDbRows.length > 1;
-        expDbRows.splice(i, 1);
-        if (hadMultiple && expDbRows.length === 1) expSingleRowFlags.db = true;
-        renderExpDbTable();
-        saveExpReportToStorage(true);
-    };
-
-    // --- Xuất CSV từng phần & Toàn bộ ---
-    window.exportSingleExpPartCSV = function (partId) {
-        let rows = [
-            ["Fox-lab - XUẤT SỐ LIỆU THÍ NGHIỆM"],
-            ["Nhóm", document.getElementById("expGroupName")?.textContent?.trim() || "", "Lớp", document.getElementById("expClassName")?.textContent?.trim() || ""],
-            []
-        ];
-        let fileName = "FoxLab_SoLieu.csv";
-
-        if (partId === "expPart1") {
-            fileName = "FoxLab_Phan1_DaoDongKi.csv";
-            rows.push(["PHẦN I: ĐO CHU KÌ VÀ TẦN SỐ (DAO ĐỘNG KÍ)"], ["Lần đo", "Số chu kì N", "Δt (ms)", "Chu kì T (ms)", "Tần số f (Hz)"]);
-            expOscRows.forEach((r, i) => {
-                const T = r.deltaT_ms / (r.soChuKi || 1);
-                const f = T > 0 ? 1000 / T : 0;
-                rows.push([`Lần ${i + 1}`, r.soChuKi, r.deltaT_ms.toFixed(2), T.toFixed(2), f.toFixed(1)]);
-            });
-        } else if (partId === "expPart2") {
-            fileName = "FoxLab_Phan2_PhoFFT.csv";
-            rows.push(["PHẦN II: PHỔ TẦN SỐ (FFT)"], ["Nguồn âm", "Tần số cơ bản f0 (Hz)", "Các họa âm", "Đặc điểm & Âm sắc"]);
-            expFftRows.forEach(r => rows.push([r.nguon, r.f0, r.hoaAm, r.dacDiem]));
-        } else if (partId === "expPart3") {
-            fileName = "FoxLab_Phan3_MucCuongDoAm.csv";
-            rows.push(["PHẦN III: ĐO MỨC CƯỜNG ĐỘ ÂM (dB)"], ["Vị trí đo", "Khoảng cách r (m)", "L_min (dB)", "L_max (dB)", "L_TB (dB)"]);
-            expDbRows.forEach(r => rows.push([r.viTri, r.r, r.lMin, r.lMax, r.lAvg]));
-        }
-
-        downloadExpCSV(rows, fileName);
-    };
-
-    window.exportAllExpCSV = function () {
-        const rows = [
-            ["BÁO CÁO KẾT QUẢ THÍ NGHIỆM SÓNG ÂM - Fox-lab"],
-            ["Nhóm", document.getElementById("expGroupName")?.textContent?.trim() || "", "Lớp", document.getElementById("expClassName")?.textContent?.trim() || ""],
-            [],
-            ["PHẦN I: DAO ĐỘNG KÍ (T, f)"],
-            ["Lần đo", "Số chu kì N", "Δt (ms)", "Chu kì T (ms)", "Tần số f (Hz)"]
-        ];
-        expOscRows.forEach((r, i) => {
-            const T = r.deltaT_ms / (r.soChuKi || 1);
-            const f = T > 0 ? 1000 / T : 0;
-            rows.push([`Lần ${i + 1}`, r.soChuKi, r.deltaT_ms.toFixed(2), T.toFixed(2), f.toFixed(1)]);
-        });
-        rows.push([], ["PHẦN II: PHỔ TẦN SỐ (FFT)"], ["Nguồn âm", "f0 (Hz)", "Họa âm", "Đặc điểm"]);
-        expFftRows.forEach(r => rows.push([r.nguon, r.f0, r.hoaAm, r.dacDiem]));
-        rows.push([], ["PHẦN III: MỨC CƯỜNG ĐỘ ÂM (dB)"], ["Vị trí", "Khoảng cách r (m)", "L_min (dB)", "L_max (dB)", "L_TB (dB)"]);
-        expDbRows.forEach(r => rows.push([r.viTri, r.r, r.lMin, r.lMax, r.lAvg]));
-
-        downloadExpCSV(rows, "FoxLab_BaoCao_DayDu.csv");
-    };
-
-    function downloadExpCSV(rows, fileName) {
-        const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
-        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showExpToast(`Đã xuất file Excel: ${fileName}`);
-    }
+    }, 1500);
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", upgradeExportReportButtonsToSync);
-    } else {
-        upgradeExportReportButtonsToSync();
+        document.addEventListener("DOMContentLoaded", bindExportButtonOnce);
+    } else if (!bindExportButtonOnce()) {
+        const btnObserver = new MutationObserver(() => {
+            if (bindExportButtonOnce()) btnObserver.disconnect();
+        });
+        btnObserver.observe(document.documentElement, { childList: true, subtree: true });
     }
-    const btnObserver = new MutationObserver(() => upgradeExportReportButtonsToSync());
-    btnObserver.observe(document.documentElement, { childList: true, subtree: true });
 })();
 
 // Đăng ký Service Worker duy nhất
-if ('serviceWorker' in navigator) {
+if ('serviceWorker'in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then((reg) => {
             reg.update();
